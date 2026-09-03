@@ -555,20 +555,26 @@ static String _portal_build_printers_page() {
 }
 
 static void _portal_handle_save() {
-    String ssid = _portal_server.arg("ssid");
-    String pass = _portal_server.arg("pass");
-
-    if (ssid.length() == 0) {
-        _portal_server.send(400, "text/plain", "SSID is required.");
-        return;
-    }
-
     Preferences prefs;
     prefs.begin("bambu_mon", false);
 
-    // WiFi
-    prefs.putString("wifi_ssid", ssid);
-    prefs.putString("wifi_pass", pass);
+    // WiFi settings — only handled when the submitted form actually carries an
+    // "ssid" field (the WiFi page).  The Printers page posts to the same
+    // /save endpoint but has no ssid input, so requiring it there would
+    // wrongly reject printer saves with "SSID is required.".
+    if (_portal_server.hasArg("ssid")) {
+        String ssid = _portal_server.arg("ssid");
+        String pass = _portal_server.arg("pass");
+
+        if (ssid.length() == 0) {
+            prefs.end();
+            _portal_server.send(400, "text/plain", "SSID is required.");
+            return;
+        }
+
+        prefs.putString("wifi_ssid", ssid);
+        prefs.putString("wifi_pass", pass);
+    }
 
     // Printer settings — only save if the form included printer fields
     String ip0 = _portal_server.arg("ip_0");

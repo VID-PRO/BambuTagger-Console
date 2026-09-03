@@ -29,8 +29,40 @@ void ps_mbedtls_free(void *p) { heap_caps_free(p); }
 // ═══════════════════════════════════════════════════════════════════════════════
 // mbedTLS I/O callbacks  (WiFiClient as TCP transport)
 // ═══════════════════════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════════════════════════
+// TEMP DIAG: capture first inbound/outbound TLS record bytes into globals
+static uint8_t g_diag_send[160];
+static int     g_diag_send_len = 0;
+static uint8_t g_diag_recv[160];
+static int     g_diag_recv_len = 0;
+static void _diag_print() {
+    int m = (g_diag_send_len < 120) ? g_diag_send_len : 120;
+    log_i("DIAG SEND %d bytes:", g_diag_send_len);
+    for (int i = 0; i < m; i += 16) {
+        char hex[128] = {0};
+        int off = 0;
+        for (int j = 0; j < 16 && (i + j) < m; j++) {
+            off += snprintf(hex + off, sizeof(hex) - off, "%02X ", g_diag_send[i + j]);
+        }
+        log_i("   %04X: %s", (unsigned)i, hex);
+    }
+    log_i("DIAG RECV %d bytes:", g_diag_recv_len);
+    for (int i = 0; i < g_diag_recv_len; i += 16) {
+        char hex[128] = {0};
+        int off = 0;
+        for (int j = 0; j < 16 && (i + j) < g_diag_recv_len; j++) {
+            off += snprintf(hex + off, sizeof(hex) - off, "%02X ", g_diag_recv[i + j]);
+        }
+        log_i("   %04X: %s", (unsigned)i, hex);
+    }
+}
+// ═══════════════════════════════════════════════════════════════════════════════
 static int _bio_send(void *ctx, const unsigned char *buf, size_t len) {
     WiFiClient *c = static_cast<WiFiClient *>(ctx);
+    if (g_diag_send_len == 0) {
+        g_diag_send_len = (len < sizeof(g_diag_send)) ? (int)len : (int)sizeof(g_diag_send);
+        memcpy(g_diag_send, buf, g_diag_send_len);
+    }
     size_t sent   = c->write(buf, len);
     return (sent > 0) ? (int)sent : MBEDTLS_ERR_NET_SEND_FAILED;
 }
@@ -45,6 +77,12 @@ static int _bio_recv(void *ctx, unsigned char *buf, size_t len) {
         delay(5);
     }
     int n = c->read(buf, len);
+    if (n > 0 && g_diag_recv_len < (int)sizeof(g_diag_recv)) {
+        int room = (int)sizeof(g_diag_recv) - g_diag_recv_len;
+        int take = (n < room) ? n : room;
+        memcpy(g_diag_recv + g_diag_recv_len, buf, take);
+        g_diag_recv_len += take;
+    }
     return (n > 0) ? n : MBEDTLS_ERR_NET_RECV_FAILED;
 }
 
@@ -91,6 +129,34 @@ bool BambuTlsClient::connect(const char *host, uint16_t port,
     mbedtls_ssl_conf_authmode(&_conf, MBEDTLS_SSL_VERIFY_NONE);
     mbedtls_ssl_conf_rng(&_conf, mbedtls_ctr_drbg_random, &_drbg);
 
+    // ROOT CAUSE of the persistent -30592 / handshake_failure(40): mbedtls_ssl_config_defaults()
+    // did not populate a supported-groups (curves) list, so mbedTLS marked every ECDHE/DHE
+    // suite as "not usable", omitted the supported_groups extension, and the ClientHello fell
+    // back to the only curve-less suite (plain TLS_RSA_WITH_AES_256_GCM_SHA384 = 0x00FF).  The
+    // Bambu printer (and GitHub) reject RSA key exchange → fatal handshake_failure.
+    //
+    // Fix: explicitly configure the allowed groups/curves so ECDHE/DHE become usable.
+    static const mbedtls_ecp_group_id curves[] = {
+        MBEDTLS_ECP_DP_SECP256R1,
+        MBEDTLS_ECP_DP_SECP384R1,
+        MBEDTLS_ECP_DP_SECP521R1,
+        MBEDTLS_ECP_DP_CURVE25519,
+        MBEDTLS_ECP_DP_NONE
+    };
+    mbedtls_ssl_conf_curves(&_conf, curves);
+
+    // Also pin an explicit forward-secret cipher list (best-effort; the curves fix is
+    // the enabler, this controls preference).
+    static const int ciphers[] = {
+        MBEDTLS_TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384,   /* 0xC030 */
+        MBEDTLS_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,   /* 0xC02F */
+        MBEDTLS_TLS_DHE_RSA_WITH_AES_256_GCM_SHA384,     /* 0x9F   */
+        MBEDTLS_TLS_DHE_RSA_WITH_AES_128_GCM_SHA256,     /* 0x9E   */
+        MBEDTLS_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256, /* 0xCCA8 */
+        0
+    };
+    mbedtls_ssl_conf_ciphersuites(&_conf, ciphers);
+
     ret = mbedtls_ssl_setup(&_ssl, &_conf);
     if (ret != 0) { log_e("BambuTls: ssl_setup %d", ret); goto fail; }
 
@@ -130,6 +196,7 @@ bool BambuTlsClient::connect(const char *host, uint16_t port,
         char errbuf[80];
         mbedtls_strerror(ret, errbuf, sizeof(errbuf));
         log_e("BambuTls: handshake failed %d %s", ret, errbuf);
+        _diag_print();
         _cleanup();
         return false;
     }

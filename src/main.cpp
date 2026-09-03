@@ -136,7 +136,10 @@ static void connectWifi() {
     LV_LOCK(); g_ui.setConnecting(true); LV_UNLOCK();  // orange = connecting
     WiFi.setHostname("BambuTagger-Console");
     WiFi.mode(WIFI_STA);
-    WiFi.setTxPower(WIFI_POWER_13dBm);
+    // NOTE: deliberately no WiFi.setTxPower() reduction here — weaken the TX
+    // power and TLS handshake frames to the printer can be lost/corrupted,
+    // which the server answers with a fatal alert (CLI observed -30592 from
+    // all TLS peers despite healthy RAM and a working server on the network).
 
     // Pause LVGL rendering during WiFi.begin() to prevent PSRAM bus
     // contention between RGB DMA (scanning out frame buffer) and
@@ -480,11 +483,13 @@ void setup() {
     g_status_queue = xQueueCreate(8, sizeof(StatusUpdate));
     sysman_init();
 
-    // Route all mbedTLS heap allocations to PSRAM so that three
-    // concurrent TLS connections (MQTT + FTPS ctrl + FTPS data)
-    // don't exhaust internal DMA-capable SRAM.  esp-aes hardware
-    // uses heap_caps_malloc(MALLOC_CAP_DMA) internally so its DMA
-    // buffers bypass this calloc redirect.
+    // mbedTLS allocation strategy
+    // --------------------------
+    // Globally redirect mbedTLS heap allocations to PSRAM so that the MQTT,
+    // FTPS control and FTPS data TLS contexts don't exhaust internal SRAM.
+    // WiFiClientSecure/esp-tls's own DMA (esp-aes) allocations bypass the
+    // calloc redirect because they use heap_caps_malloc(MALLOC_CAP_DMA).
+    // This is the original configuration under which MQTT + FTPS worked.
     mbedtls_platform_set_calloc_free(ps_mbedtls_calloc, ps_mbedtls_free);
 
     // ── Check for saved WiFi credentials ─────────────────────
