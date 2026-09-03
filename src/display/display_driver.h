@@ -398,7 +398,8 @@ public:
 
             cfg.pclk_active_neg = 1;   // latch on falling edge
             cfg.de_idle_high    = 0;
-            cfg.pclk_idle_high  = 0;
+            cfg.pclk_idle_high  = 1;   // clock idles high (matches official
+                                       // LGFX_ESP32S3_RGB_ESP32-8048S043.h)
 
             _bus_instance.config(cfg);
         }

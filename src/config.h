@@ -9,7 +9,7 @@
 
 // -- Version info ----------------------------------------------
 #define APP_NAME    "BambuTagger-Console"
-#define APP_VERSION "1.3.1"
+#define APP_VERSION "1.3.2"
 
 // ── WiFi ──────────────────────────────────────────────────────
 #define DEFAULT_WIFI_SSID     "YourWiFiSSID"
@@ -21,7 +21,7 @@
 struct PrinterConfig {
     char ip[24]     = {};
     char serial[32] = {};
-    char code[16]   = {};
+    char code[33]   = {};   // Bambu LAN access codes can be 32 chars
 };
 
 #define DEFAULT_BAMBU_IP      "192.168.1.100"

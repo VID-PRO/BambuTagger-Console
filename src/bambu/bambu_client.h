@@ -102,7 +102,7 @@ private:
 
     char _ip[24]     = {};
     char _serial[32] = {};
-    char _code[16]   = {};
+    char _code[33]   = {};  // Bambu LAN access codes can be 32 chars
     char _sub_topic[64] = {};
     char _pub_topic[64] = {};
 

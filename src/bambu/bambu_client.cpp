@@ -44,21 +44,23 @@ void BambuClient::begin(const char *ip, const char *serial, const char *access_c
 void BambuClient::loop() {
     unsigned long now = millis();
 
-    // Only call _mqtt.loop() when there's data to process, or every
-    // ~10s for keepalive.  PubSubClient internally calls
-    // _client.connected() which triggers noisy "Unexpected: RES: 0"
-    // log spam on ESP32 when the underlying socket is dead.
-    bool has_data = _tls && _tls->available() > 0;
-    bool is_fresh = (now - _last_data_time < 60000UL);
-
-    bool needs_loop = has_data
-        || (_mqtt.connected() && now - _last_loop >= 10000UL)
-        || (is_fresh && now - _last_loop >= 10000UL);
-
-    if (needs_loop) {
+    // PubSubClient::loop() is the only place that reads incoming messages
+    // AND maintains the keep-alive ping, so it must run regularly whenever
+    // the underlying TLS socket is alive (or raw data is waiting).
+    // Previously it was throttled to every ~10s and gated on
+    // _mqtt.connected()/freshness — that starved the keep-alive and never
+    // flushed the initial SUBSCRIBE + pushall, leaving the link idle
+    // (MQTT dot stuck red, no status ever shown).  Gating loop() on the real
+    // socket state (instead of calling it unconditionally) still avoids the
+    // noisy "Unexpected: RES: 0" logs that dead sockets produce.
+    bool tls_alive = _tls && _tls->connected();
+    bool has_data  = _tls && _tls->available() > 0;
+    if (has_data || (tls_alive && now - _last_loop >= 20UL)) {
         _last_loop = now;
         _mqtt.loop();
     }
+
+    bool is_fresh = (now - _last_data_time < 60000UL);
 
     // Reconnect when PubSubClient admits the connection is gone AND
     // data is stale (or was never received).  Without the freshness
@@ -73,7 +75,10 @@ void BambuClient::loop() {
 }
 
 // ─────────────────────────────────────────────────────────────
-bool BambuClient::isConnected() { return _mqtt.connected() || _tls->available() > 0; }
+bool BambuClient::isConnected() {
+    return (_tls && (_tls->connected() || _tls->available() > 0))
+        || _mqtt.connected();
+}
 
 bool BambuClient::isConnectedOrFresh(unsigned long graceMs) {
     // PubSubClient::connected() can false-negative on ESP32 WiFiClientSecure.
