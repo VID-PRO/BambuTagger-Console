@@ -427,10 +427,6 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
         // Streaming = data-descriptor flag; comp_sz may be 0 in header
         bool streaming = (flags & 0x08) && (comp_sz == 0);
 
-        // DIAG: list every Metadata entry to see real names + ordering
-        if (strncmp(fname, "Metadata/", 9) == 0)
-            log_i("DIAG zip entry: '%s'", fname);
-
         // ── Preview candidate: buffer it, keep scanning ──────────────
         bool is_thumb = (strncmp(fname, "Metadata/thumbnail", 18) == 0);
         bool is_plate = (strncmp(fname, "Metadata/plate_",  15) == 0);

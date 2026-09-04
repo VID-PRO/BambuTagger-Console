@@ -2,7 +2,6 @@
 #include "bambu_tls_client.h"
 #include <Arduino.h>
 #include <esp_heap_caps.h>
-#include "mbedtls/version.h"
 
 // URL-decode in-place: replaces %XX and + with the actual character
 static void urlDecode(char *dst, const char *src, size_t dstLen) {
@@ -153,31 +152,6 @@ void BambuClient::_connect() {
           (unsigned)ESP.getFreeHeap(),
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_INTERNAL),
           (unsigned)heap_caps_get_free_size(MALLOC_CAP_SPIRAM));
-
-    // TEMP DIAG: throwaway raw-mbedTLS probe to dump the server's TLS reply
-    {
-        BambuTlsClient probe;
-        bool ok = probe.connect(_ip, 8883, nullptr, 5000);
-        log_i("DIAG probe TLS connect: %s", ok ? "OK" : "FAIL");
-        probe.stop();
-
-        // Enumerate which cipher suites the runtime mbedTLS actually knows.
-        const int *all = mbedtls_ssl_list_ciphersuites();
-        int count = 0;
-        log_i("DIAG mbedtls_ssl_list_ciphersuites() = %p", (const void*)all);
-        if (all) {
-            for (; all[count] != 0; count++) {
-                if (count < 16) log_i("DIAG suite[%d] = 0x%04X", count, all[count]);
-            }
-            log_i("DIAG total suites = %d", count);
-        }
-        // Compare compile-time vs runtime mbedTLS versions to detect ABI mismatch.
-        const char *hdr = MBEDTLS_VERSION_STRING;
-        char rt[32] = {0};
-        mbedtls_version_get_string_full(rt);
-        log_i("DIAG mbedTLS hdr=%s rt=%s sizeof(ssl_config)=%u sizeof(ssl_context)=%u",
-              hdr, rt, (unsigned)sizeof(mbedtls_ssl_config), (unsigned)sizeof(mbedtls_ssl_context));
-    }
 
     if (_tls) {
         _tls->stop();
