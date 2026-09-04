@@ -22,6 +22,8 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/task.h>
 #include <freertos/semphr.h>
+#include <hal/gdma_ll.h>
+#include <soc/gdma_channel.h>
 
 #include "config.h"
 #include "display/display_driver.h"
@@ -136,10 +138,6 @@ static void connectWifi() {
     LV_LOCK(); g_ui.setConnecting(true); LV_UNLOCK();  // orange = connecting
     WiFi.setHostname("BambuTagger-Console");
     WiFi.mode(WIFI_STA);
-    // NOTE: deliberately no WiFi.setTxPower() reduction here — weaken the TX
-    // power and TLS handshake frames to the printer can be lost/corrupted,
-    // which the server answers with a fatal alert (CLI observed -30592 from
-    // all TLS peers despite healthy RAM and a working server on the network).
 
     // Pause LVGL rendering during WiFi.begin() to prevent PSRAM bus
     // contention between RGB DMA (scanning out frame buffer) and
@@ -151,6 +149,12 @@ static void connectWifi() {
         delay(500);
     }
     g_lvgl_paused = false;
+
+    // Modem sleep (radio low-power between beacons) is safe and harmless.
+    // NOTE: not a flicker fix by itself — root cause is PSRAM bus contention
+    // (flicker worsens under heavy WiFi data like preview downloads; TX-power
+    // cuts and modem sleep do not help). See display_driver.h.
+    WiFi.setSleep(true);
 
     if (WiFi.status() == WL_CONNECTED) {
         log_i("WiFi connected: %s", WiFi.localIP().toString().c_str());
@@ -266,6 +270,7 @@ static void thumbTask(void *param) {
 // ─────────────────────────────────────────────────────────────
 static void networkTask(void *param) {
     loadCredentials();
+
     g_lvgl_paused = true;
     connectWifi();
 
@@ -466,12 +471,34 @@ static void _show_portal_screen() {
     lv_scr_load(scr);
 }
 
+// Boost the RGB panel's GDMA TX channel priority + weight to the maximum so the
+// continuous PSRAM frame-buffer scanout always wins DDRAM bus arbitration over
+// WiFi / SPI / CPU traffic. Root cause of the flicker: heavy WiFi data (e.g.
+// preview downloads) starves the RGB DMA of PSRAM bandwidth (radio-off removes
+// the flicker; TX power and modem sleep do not; downloads make it worse).
+extern "C" void gdma_ll_tx_set_priority(gdma_dev_t *dev, uint32_t channel, uint32_t prio);
+extern "C" void gdma_ll_tx_set_weight(  gdma_dev_t *dev, uint32_t channel, uint32_t weight);
+static void boost_rgb_dma_priority() {
+    for (int ch = 0; ch < SOC_GDMA_PAIRS_PER_GROUP; ch++) {
+        if (GDMA.channel[ch].out.peri_sel.sel == SOC_GDMA_TRIG_PERIPH_LCD0) {
+            gdma_ll_tx_set_priority(&GDMA, ch, 0xF);
+            gdma_ll_tx_set_weight(  &GDMA, ch, 0xF);
+            log_i("LCD RGB DMA channel %d priority boosted", ch);
+            return;
+        }
+    }
+    log_w("LCD RGB DMA channel not found");
+}
+
 void setup() {
     Serial.begin(115200);
     log_i("BambuTagger-Console booting…");
 
     // Initialise display + LVGL
     display_init();
+
+    // Boost RGB scanout DMA priority (fixes WiFi-induced flicker)
+    boost_rgb_dma_priority();
 
     // Load touch calibration from NVS (applies immediately to s_tcal).
     touch_cal_load();
