@@ -44,6 +44,7 @@ public:
     void   begin(const char *ip, const char *access_code);
     size_t downloadThumbnail(const char *job_name,
                              const char *gcode_file,
+                             uint16_t    plate_num,
                              uint8_t    *out_buf,
                              size_t      max_bytes);
 
@@ -73,7 +74,8 @@ private:
     BambuTlsClient *_openData(const char *retr_path);
 
     size_t _downloadFile(const char *path, uint8_t *buf, size_t max_bytes);
-    size_t _extractFromMf(const char *path, uint8_t *out_buf, size_t max_bytes);
+    size_t _extractFromMf(const char *path, uint16_t plate_num,
+                          uint8_t *out_buf, size_t max_bytes);
     void   _listDir(const char *dir);
     void   _disconnect();
     void   _freeCtrl();

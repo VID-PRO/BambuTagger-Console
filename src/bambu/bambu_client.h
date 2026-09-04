@@ -42,6 +42,7 @@ struct PrinterStatus {
     char       gcode_file[128]= {};     // full on-printer path, e.g. /sdcard/cache/foo.3mf
     uint8_t    progress     = 0;        // 0-100 %
     uint16_t   remaining_min= 0;        // minutes
+    uint16_t   plate_num    = 1;        // currently-printing plate (1-based)
     uint16_t   layer_cur    = 0;
     uint16_t   layer_total  = 0;
     float      temp_nozzle  = 0.f;

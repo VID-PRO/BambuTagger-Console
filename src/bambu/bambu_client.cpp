@@ -22,6 +22,31 @@ static void urlDecode(char *dst, const char *src, size_t dstLen) {
     dst[i] = '\0';
 }
 
+// Bambu printers don't always expose a plate_num field in MQTT status, but the
+// on-printer gcode path (e.g. /data/Metadata/plate_3.gcode) and the job name
+// (e.g. "wing_plate_3") encode the plate being printed as "plate_<N>".
+// Scan for the number after the last "plate_" (case-insensitive) token.
+static uint16_t parsePlateFrom(const char *s) {
+    if (!s) return 0;
+    const char *best = nullptr;
+    for (const char *p = s; *p; p++) {
+        // case-insensitive match of "plate"
+        if ((*p=='p'||*p=='P') && (p[1]=='l'||p[1]=='L') &&
+            (p[2]=='a'||p[2]=='A') && (p[3]=='t'||p[3]=='T') &&
+            (p[4]=='e'||p[4]=='E') && p[5] == '_') {
+            best = p + 6;
+        }
+    }
+    if (!best) return 0;
+    uint32_t n = 0;
+    while (*best >= '0' && *best <= '9') {
+        n = n * 10 + (uint32_t)(*best - '0');
+        if (n > 65535) break;
+        best++;
+    }
+    return (n > 0 && n <= 65535) ? (uint16_t)n : 0;
+}
+
 BambuClient::BambuClient() {}
 
 // ─────────────────────────────────────────────────────────────
@@ -253,6 +278,29 @@ void BambuClient::_parse(JsonDocument &doc) {
 
     if (!print["total_layer_num"].isNull())
         _status.layer_total = (uint16_t)print["total_layer_num"].as<int>();
+
+    // Plate number (1-based). Bambu printers may expose it directly as
+    // plate_num, but more often it's only encoded in the gcode path / job
+    // name as "plate_<N>". Resolve in that order, then re-trigger a thumb
+    // fetch if the plate changes within the same job.
+    {
+        uint16_t pn = 0;
+        if (!print["plate_num"].isNull()) {
+            pn = (uint16_t)print["plate_num"].as<int>();
+        } else {
+            pn = parsePlateFrom(gf);
+            if (pn == 0) pn = parsePlateFrom(jn);   // job name fallback
+        }
+        if (pn > 0 && pn != _status.plate_num) {
+            _status.plate_num = pn;
+            if (strlen(_status.job_name) > 0) {
+                log_i("plate -> %u (mqtt=%d gcode='%s')", pn,
+                      print["plate_num"].isNull() ? -1 : print["plate_num"].as<int>(),
+                      gf ? gf : "");
+                _status.fresh_thumb = true;
+            }
+        }
+    }
 
     // ── Temperatures ─────────────────────────────────────────
     if (!print["nozzle_temper"].isNull())

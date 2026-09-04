@@ -175,9 +175,10 @@ static void reconnectAll() {
 // Thumbnail fetch task (runs on Core 1)
 // ─────────────────────────────────────────────────────────────
 struct ThumbRequest {
-    int   printer;
-    char  job[64];
-    char  gcode[128];
+    int      printer;
+    uint16_t plate;      // currently-printing plate (1-based)
+    char     job[64];
+    char     gcode[128];
 };
 
 static QueueHandle_t    g_thumb_queue          = nullptr;
@@ -195,7 +196,7 @@ static void thumbTask(void *param) {
             if (!g_thumb_buf) { log_e("ps_malloc thumb_buf failed"); continue; }
         }
 
-        size_t png_sz = g_ftp[req.printer].downloadThumbnail(req.job, req.gcode, g_thumb_buf, 256*1024);
+        size_t png_sz = g_ftp[req.printer].downloadThumbnail(req.job, req.gcode, req.plate, g_thumb_buf, 256*1024);
 
         // Save thumbnail for web dashboard
         if (png_sz > 0 && png_sz <= WEB_THUMB_MAX_SIZE) {
@@ -310,6 +311,7 @@ static void networkTask(void *param) {
             g_web_status[i].temp_chamber  = sc.temp_chamber;
             g_web_status[i].layer_cur    = sc.layer_cur;
             g_web_status[i].layer_total  = sc.layer_total;
+            g_web_status[i].plate_num    = sc.plate_num;
             g_web_status[i].speed_pct    = sc.speed_pct;
             g_web_status[i].wifi_signal  = atoi(sc.wifi_signal);
             g_web_status[i].sd_present   = sc.sd_present;
@@ -317,16 +319,20 @@ static void networkTask(void *param) {
             if (s.fresh_thumb && strlen(s.job_name) > 0) {
                 // Bambu printers send fresh_thumb=true on every status
                 // report while printing.  Skip if we already have a
-                // thumbnail for this job to avoid redundant downloads.
+                // thumbnail for this job+plate to avoid redundant downloads,
+                // but allow a re-fetch when the printing plate advances.
                 if (g_web_status[i].has_thumb &&
-                    strcmp(g_web_status[i].job_name, s.job_name) == 0) {
+                    strcmp(g_web_status[i].job_name, s.job_name) == 0 &&
+                    g_web_status[i].plate_num == s.plate_num) {
                     ((PrinterStatus &)s).fresh_thumb = false;
                     return;
                 }
-                log_i("MQTT thumb trigger printer=%d job=%s", i, s.job_name);
+                log_i("MQTT thumb trigger printer=%d job=%s plate=%u",
+                      i, s.job_name, s.plate_num);
                 if (g_thumb_queue) {
                     ThumbRequest req;
                     req.printer = i;
+                    req.plate   = s.plate_num;
                     strncpy(req.job,   s.job_name,   sizeof(req.job)   - 1);
                     strncpy(req.gcode, s.gcode_file, sizeof(req.gcode) - 1);
                     BaseType_t qok = xQueueSend(g_thumb_queue, &req, 0);

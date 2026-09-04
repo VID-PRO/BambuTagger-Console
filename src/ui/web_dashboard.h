@@ -20,6 +20,7 @@ struct WebPrinterStatus {
     float temp_chamber  = 0.f;
     int  layer_cur     = 0;
     int  layer_total   = 0;
+    int  plate_num     = 1;   // currently-printing plate (1-based)
     uint8_t speed_pct  = 100;
     int  wifi_signal   = 0;
     bool sd_present    = false;
