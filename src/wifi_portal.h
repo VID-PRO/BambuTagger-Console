@@ -36,6 +36,7 @@ void ota_display_progress(int percent, const char *msg);
 void ota_display_end();
 
 #define PORTAL_AP_SSID  "BambuTagger-Console"
+#define PORTAL_AP_PASS  "987654321"
 #define PORTAL_AP_IP    "192.168.4.1"
 
 static WebServer _portal_server(80);
@@ -161,12 +162,13 @@ static String _portal_config_json() {
 
     JsonArray printers = root["printers"].to<JsonArray>();
     for (int i = 0; i < MAX_PRINTERS; i++) {
-        String ip, serial, code;
+        String ip, serial, code, previewIp;
         if (legacy) {
             if (i == 0) {
                 ip = prefs.getString("bam_ip", "");
                 serial = prefs.getString("bam_serial", "");
                 code = prefs.getString("bam_code", "");
+                previewIp = prefs.getString("bam_preview", "");
             }
         } else {
             char key[16];
@@ -176,11 +178,14 @@ static String _portal_config_json() {
             serial = prefs.getString(key, "");
             snprintf(key, sizeof(key), "bam_code_%d", i);
             code = prefs.getString(key, "");
+            snprintf(key, sizeof(key), "bam_preview_%d", i);
+            previewIp = prefs.getString(key, "");
         }
         JsonObject p = printers.add<JsonObject>();
         p["ip"] = ip;
         p["serial"] = serial;
         p["accessCodeSet"] = code.length() > 0;
+        p["previewIp"] = previewIp;
     }
     prefs.end();
 
@@ -313,7 +318,9 @@ static void _handle_put_printers() {
     String ips[MAX_PRINTERS];
     String serials[MAX_PRINTERS];
     String codes[MAX_PRINTERS];
+    String previews[MAX_PRINTERS];
     bool hasCode[MAX_PRINTERS] = {};
+    bool hasPreview[MAX_PRINTERS] = {};
 
     for (int i = 0; i < count; i++) {
         JsonObject p = arr[i].as<JsonObject>();
@@ -346,6 +353,17 @@ static void _handle_put_printers() {
                 hasCode[i] = true;
             }
         }
+        if (!p["previewIp"].isNull()) {
+            String preview = p["previewIp"].as<String>();
+            preview.trim();
+            if (preview.length() > 63 ||
+                preview.indexOf(' ') >= 0 || preview.indexOf('/') >= 0 || preview.indexOf('\\') >= 0) {
+                _portal_send_error(400, "Ungültige Vorschau-/Kamera-IP (leer lassen oder IP/Hostname angeben).");
+                return;
+            }
+            previews[i] = preview;
+            hasPreview[i] = true;
+        }
     }
 
     Preferences prefs;
@@ -365,6 +383,10 @@ static void _handle_put_printers() {
         if (hasCode[i]) {
             snprintf(key, sizeof(key), "bam_code_%d", i);
             prefs.putString(key, codes[i]);
+        }
+        if (hasPreview[i]) {
+            snprintf(key, sizeof(key), "bam_preview_%d", i);
+            prefs.putString(key, previews[i]);
         }
     }
     prefs.end();
@@ -594,6 +616,101 @@ static void _handle_update_github() {
 }
 
 // ─────────────────────────────────────────────────────────────
+// Local firmware upload (POST /api/update/upload, multipart field "firmware")
+// ─────────────────────────────────────────────────────────────
+static bool     _local_ota_uploading = false;
+static bool     _local_ota_ok        = false;
+static uint32_t _local_ota_size      = 0;
+static int      _local_ota_last_pct  = -1;
+static char     _local_ota_error[96] = "";
+
+static void _local_ota_fail(const char *fallback) {
+    const char *e = Update.errorString();
+    if (!e || !e[0]) e = fallback;
+    strlcpy(_local_ota_error, e, sizeof(_local_ota_error));
+    _local_ota_uploading = false;
+    ota_display_end();
+}
+
+static void _handle_update_upload() {
+    HTTPUpload &upload = _portal_server.upload();
+
+    if (upload.status == UPLOAD_FILE_START) {
+        _local_ota_ok       = false;
+        _local_ota_size     = 0;
+        _local_ota_last_pct = -1;
+        _local_ota_error[0] = '\0';
+        if (ota_is_busy()) {
+            strlcpy(_local_ota_error, "Auf dem Display läuft bereits ein Firmware-Update.",
+                    sizeof(_local_ota_error));
+            _local_ota_uploading = false;
+            return;
+        }
+        _local_ota_uploading = true;
+        ota_display_begin();
+        ota_display_progress(1, "Firmware wird empfangen …");
+        if (!Update.begin(UPDATE_SIZE_UNKNOWN)) {
+            _local_ota_fail("Update konnte nicht gestartet werden.");
+        }
+    } else if (upload.status == UPLOAD_FILE_WRITE) {
+        if (!_local_ota_uploading) return;
+        if (Update.write(upload.buf, upload.currentSize) != upload.currentSize) {
+            _local_ota_fail("Schreiben in den Flash-Speicher fehlgeschlagen.");
+            Update.end(false);
+            return;
+        }
+        _local_ota_size += upload.currentSize;
+        if (upload.totalSize > 0) {
+            int pct = (int)(((uint64_t)_local_ota_size * 100ULL) / upload.totalSize);
+            if (pct > 99) pct = 99;
+            if (pct != _local_ota_last_pct && (pct % 5 == 0 || _local_ota_last_pct < 0)) {
+                _local_ota_last_pct = pct;
+                char msg[64];
+                snprintf(msg, sizeof(msg), "Firmware wird empfangen … %d%%", pct);
+                ota_display_progress(pct, msg);
+            }
+        }
+    } else if (upload.status == UPLOAD_FILE_END) {
+        if (!_local_ota_uploading) return;
+        if (upload.totalSize > 0) _local_ota_size = upload.totalSize;
+        if (Update.end(true)) {
+            _local_ota_ok        = true;
+            _local_ota_uploading = false;
+            ota_display_progress(100, "Update abgeschlossen! Neustart …");
+        } else {
+            _local_ota_fail("Update fehlgeschlagen.");
+        }
+    } else if (upload.status == UPLOAD_FILE_ABORTED) {
+        Update.end(false);
+        _local_ota_uploading = false;
+        strlcpy(_local_ota_error, "Upload abgebrochen.", sizeof(_local_ota_error));
+        ota_display_end();
+    }
+    // Let the idle task / WiFi stack breathe while flash sectors are erased.
+    delay(1);
+}
+
+static void _handle_update_upload_post() {
+    if (_local_ota_ok) {
+        JsonDocument resp;
+        resp["ok"] = true;
+        resp["reboot"] = true;
+        resp["size"] = _local_ota_size;
+        String out;
+        serializeJson(resp, out);
+        _portal_send_json(200, out);
+        _portal_schedule_reboot(1500);
+    } else {
+        if (_local_ota_uploading) {
+            _local_ota_uploading = false;
+            ota_display_end();
+        }
+        _portal_send_error(400, _local_ota_error[0] ? _local_ota_error
+                                                    : "Keine Firmware-Datei empfangen.");
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
 // System actions
 // ─────────────────────────────────────────────────────────────
 
@@ -704,6 +821,7 @@ static void _portal_register_routes() {
     _portal_server.on("/api/camera", HTTP_GET, _handle_api_camera);
     _portal_server.on("/api/release", HTTP_GET, _handle_api_release);
     _portal_server.on("/api/update/github", HTTP_POST, _handle_update_github);
+    _portal_server.on("/api/update/upload", HTTP_POST, _handle_update_upload_post, _handle_update_upload);
     _portal_server.on("/api/system/reboot", HTTP_POST, _handle_system_reboot);
     _portal_server.on("/api/system/reset", HTTP_POST, _handle_system_reset);
     _portal_server.onNotFound(_handle_not_found);
@@ -717,9 +835,9 @@ static void _portal_register_routes() {
 inline void wifi_portal_start() {
     WiFi.mode(WIFI_AP);
     WiFi.setHostname(CONSOLE_HOSTNAME);
-    WiFi.softAP(PORTAL_AP_SSID);
-    log_i("Portal AP: SSID=%s  IP=%s", PORTAL_AP_SSID,
-          WiFi.softAPIP().toString().c_str());
+    WiFi.softAP(PORTAL_AP_SSID, PORTAL_AP_PASS);
+    log_i("Portal AP: SSID=%s  IP=%s (WPA2, Passwort %s)", PORTAL_AP_SSID,
+          WiFi.softAPIP().toString().c_str(), PORTAL_AP_PASS);
 
     _portal_register_routes();
     _portal_server.begin();

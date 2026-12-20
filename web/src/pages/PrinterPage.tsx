@@ -23,6 +23,7 @@ interface PrinterForm {
   serial: string;
   accessCode: string;
   accessCodeSet: boolean;
+  previewIp: string;
 }
 
 function emptyForms(): PrinterForm[] {
@@ -31,6 +32,7 @@ function emptyForms(): PrinterForm[] {
     serial: '',
     accessCode: '',
     accessCodeSet: false,
+    previewIp: '',
   }));
 }
 
@@ -55,6 +57,7 @@ export function PrinterPage() {
           serial: p?.serial ?? '',
           accessCode: '',
           accessCodeSet: p?.accessCodeSet ?? false,
+          previewIp: p?.previewIp ?? '',
         };
       }),
     );
@@ -82,9 +85,21 @@ export function PrinterPage() {
     return undefined;
   };
 
+  const previewError = (idx: number) => {
+    if (!touched) return undefined;
+    const value = (forms[idx]?.previewIp ?? '').trim();
+    if (!value) return undefined;
+    if (!validPrinterHost(value)) return 'Ungültige Adresse: IPv4 oder Hostname (oder leer lassen).';
+    return undefined;
+  };
+
   const activeForms = forms.slice(0, count);
   const formValid = activeForms.every(
-    (f) => validPrinterHost(f.ip) && SERIAL_RE.test(f.serial.trim()) && f.accessCode.trim().length <= 64,
+    (f) =>
+      validPrinterHost(f.ip) &&
+      SERIAL_RE.test(f.serial.trim()) &&
+      f.accessCode.trim().length <= 64 &&
+      (!f.previewIp.trim() || validPrinterHost(f.previewIp)),
   );
   const canSave = Boolean(formValid && !saving);
 
@@ -100,9 +115,10 @@ export function PrinterPage() {
       await k.updatePrinters({
         count,
         printers: activeForms.map((f) => {
-          const entry: { ip: string; serial: string; accessCode?: string } = {
+          const entry: { ip: string; serial: string; accessCode?: string; previewIp?: string } = {
             ip: f.ip.trim(),
             serial: f.serial.trim().toUpperCase(),
+            previewIp: f.previewIp.trim(),
           };
           if (f.accessCode.trim()) entry.accessCode = f.accessCode.trim();
           return entry;
@@ -125,6 +141,7 @@ export function PrinterPage() {
           serial: p?.serial ?? '',
           accessCode: '',
           accessCodeSet: p?.accessCodeSet ?? false,
+          previewIp: p?.previewIp ?? '',
         };
       }),
     );
@@ -231,6 +248,16 @@ export function PrinterPage() {
                   autoComplete="off"
                   spellCheck={false}
                   className="mono-input"
+                />
+                <TextField
+                  label="Vorschau-/Kamera-IP (optional)"
+                  placeholder="leer = IP wie oben"
+                  value={forms[idx]?.previewIp ?? ''}
+                  onChange={(e) => updateForm(idx, { previewIp: e.target.value })}
+                  error={previewError(idx)}
+                  hint="Nur bei Proxy/Gateway nötig: direkte IP des Druckers für Thumbnail (FTPS 990) und Kamera (Port 6000)."
+                  autoComplete="off"
+                  spellCheck={false}
                 />
                 <TextField
                   label="Zugangscode"

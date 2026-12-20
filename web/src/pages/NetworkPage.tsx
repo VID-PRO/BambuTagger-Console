@@ -105,7 +105,7 @@ export function NetworkPage() {
         </div>
         {!n.staConnected && n.apActive && (
           <Callout tone="info" title="So erreichst du die Console im Hotspot-Modus">
-            Verbinde dein Gerät mit dem WLAN <strong>{n.apSsid}</strong> (offen, ohne Passwort) und öffne{' '}
+            Verbinde dein Gerät mit dem WLAN <strong>{n.apSsid}</strong> (Passwort <code>987654321</code>) und öffne{' '}
             <code>http://{n.apIp || '192.168.4.1'}</code> im Browser.
           </Callout>
         )}

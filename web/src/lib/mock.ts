@@ -14,7 +14,7 @@ import { MAX_PRINTERS } from './types';
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
 function emptyPrinter() {
-  return { ip: '', serial: '', accessCodeSet: false };
+  return { ip: '', serial: '', accessCodeSet: false, previewIp: '' };
 }
 
 function cloneConfig(cfg: ConfigResponse): ConfigResponse {
@@ -29,8 +29,8 @@ const DEFAULT_CONFIG: ConfigResponse = {
   wifi: { ssid: 'Demo-WLAN', passSet: true, hostname: 'bambutagger-console' },
   printerCount: 2,
   printers: [
-    { ip: '192.168.1.50', serial: '01P00A123456789', accessCodeSet: true },
-    { ip: '192.168.1.51', serial: '01P00A987654321', accessCodeSet: true },
+    { ip: '192.168.1.50', serial: '01P00A123456789', accessCodeSet: true, previewIp: '' },
+    { ip: '192.168.1.51', serial: '01P00A987654321', accessCodeSet: true, previewIp: '' },
     emptyPrinter(),
     emptyPrinter(),
   ],
@@ -183,6 +183,7 @@ export class MockBackend implements Backend {
         ip: inc.ip.trim(),
         serial: inc.serial.trim(),
         accessCodeSet: prev.accessCodeSet || Boolean(inc.accessCode && inc.accessCode.trim()),
+        previewIp: (inc.previewIp ?? prev.previewIp ?? '').trim(),
       };
     }
     while (this.config.printers.length < MAX_PRINTERS) this.config.printers.push(emptyPrinter());
@@ -199,6 +200,15 @@ export class MockBackend implements Backend {
     if (!this.releaseAvailable()) throw new ApiError(`Bereits aktuell (v${this.version}).`);
     this.version = this.releaseTag.replace(/^v/, '');
     return { ok: true, tag: `v${this.version}` };
+  }
+
+  async uploadFirmware(file: File, onProgress?: (pct: number) => void): Promise<{ size?: number }> {
+    const steps = 10;
+    for (let i = 1; i <= steps; i++) {
+      await sleep(90);
+      onProgress?.(Math.round((i / steps) * 100));
+    }
+    return { size: file.size };
   }
 
   async reboot(): Promise<void> {

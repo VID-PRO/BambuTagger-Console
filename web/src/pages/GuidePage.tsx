@@ -28,7 +28,7 @@ export function GuidePage() {
       title: 'Mit der Console verbinden',
       body: (
         <>
-          Verbinde deinen Computer mit dem WLAN <strong>{n.apSsid || 'BambuTagger-Console'}</strong> (offen, ohne Passwort) – oder mit demselben Heimnetzwerk wie die Console. Öffne anschließend{' '}
+          Verbinde deinen Computer mit dem WLAN <strong>{n.apSsid || 'BambuTagger-Console'}</strong> (Passwort <code>987654321</code>) – oder mit demselben Heimnetzwerk wie die Console. Öffne anschließend{' '}
           <code>http://{hostname}.local</code> oder <code>http://{addr}</code> im Browser.
         </>
       ),
@@ -132,7 +132,7 @@ export function GuidePage() {
             <span className="gw-port-icon"><Router size={18} /></span>
             <div className="gw-port-copy">
               <strong>Hotspot zur Einrichtung</strong>
-              <span className="muted small">Offen, ohne Passwort · nur ohne WLAN-Daten</span>
+              <span className="muted small">WPA2-Passwort <code>987654321</code> · nur ohne WLAN-Daten</span>
               <code className="gw-port-value">{n.apSsid || 'BambuTagger-Console'}</code>
             </div>
           </div>

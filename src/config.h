@@ -20,9 +20,11 @@
 #define MAX_PRINTERS  4
 
 struct PrinterConfig {
-    char ip[24]     = {};
-    char serial[32] = {};
-    char code[33]   = {};   // Bambu LAN access codes can be 32 chars
+    char ip[24]        = {};
+    char serial[32]    = {};
+    char code[33]      = {};   // Bambu LAN access codes can be 32 chars
+    char preview_ip[64] = {};  // optional direct printer IP for FTPS thumbnail + camera
+                               // (needed when MQTT host `ip` is a proxy/gateway)
 };
 
 #define DEFAULT_BAMBU_IP      "192.168.1.100"

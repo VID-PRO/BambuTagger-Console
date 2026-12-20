@@ -19,6 +19,7 @@ import type { ReleaseInfo } from '../lib/types';
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
 
 type GhPhase = 'idle' | 'checking' | 'starting' | 'installing' | 'done' | 'error';
+type UpPhase = 'idle' | 'uploading' | 'installing' | 'done' | 'error';
 
 export function FirmwarePage() {
   const k = useConsole();
@@ -27,6 +28,11 @@ export function FirmwarePage() {
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
   const [ghPhase, setGhPhase] = useState<GhPhase>('idle');
   const [ghError, setGhError] = useState<string | null>(null);
+  const [upFile, setUpFile] = useState<File | null>(null);
+  const [upPhase, setUpPhase] = useState<UpPhase>('idle');
+  const [upPct, setUpPct] = useState(0);
+  const [upError, setUpError] = useState<string | null>(null);
+  const [upDoneSize, setUpDoneSize] = useState<number | null>(null);
 
   const [rebootOpen, setRebootOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
@@ -59,7 +65,9 @@ export function FirmwarePage() {
   const m = s.meta;
   const heapUsed = m.heapTotal - m.heapFree;
   const psramUsed = m.psramTotal - m.psramFree;
-  const busy = ghPhase === 'starting' || ghPhase === 'installing';
+  const busyGh = ghPhase === 'starting' || ghPhase === 'installing';
+  const busyUp = upPhase === 'uploading' || upPhase === 'installing';
+  const busy = busyGh || busyUp;
 
   const waitForDevice = async (minWaitMs: number): Promise<void> => {
     const backend = k.backend;
@@ -97,6 +105,32 @@ export function FirmwarePage() {
     } catch (e) {
       setGhError(e instanceof Error ? e.message : String(e));
       setGhPhase('error');
+      void k.refresh();
+    }
+  };
+
+  const installFromFile = async () => {
+    if (!upFile || busyUp) return;
+    if (!/\.bin$/i.test(upFile.name)) {
+      setUpError('Bitte eine Firmware-Datei mit der Endung .bin auswählen.');
+      setUpPhase('error');
+      return;
+    }
+    setUpError(null);
+    setUpDoneSize(null);
+    setUpPct(0);
+    setUpPhase('uploading');
+    try {
+      const res = await k.uploadFirmware(upFile, (p) => setUpPct(p));
+      setUpPct(100);
+      setUpPhase('installing');
+      await waitForDevice(k.mode === 'demo' ? 1600 : 6500);
+      setUpDoneSize(res.size ?? upFile.size);
+      setUpPhase('done');
+      k.toast('Firmware-Update per Upload erfolgreich abgeschlossen', 'ok');
+    } catch (e) {
+      setUpError(e instanceof Error ? e.message : String(e));
+      setUpPhase('error');
       void k.refresh();
     }
   };
@@ -260,6 +294,67 @@ export function FirmwarePage() {
         </div>
       </Card>
 
+      <Card
+        eyebrow="LOKALE FIRMWARE"
+        title="Firmware-Datei hochladen"
+        subtitle="Spielt eine gebaute firmware.bin direkt über WLAN ein – ohne GitHub und ohne USB-Kabel."
+      >
+        <div className="ota-file-row">
+          <input
+            className="ota-file-input"
+            type="file"
+            accept=".bin,application/octet-stream"
+            disabled={busy}
+            onChange={(e) => {
+              setUpFile(e.target.files?.[0] ?? null);
+              setUpError(null);
+              setUpDoneSize(null);
+              if (upPhase === 'done' || upPhase === 'error') {
+                setUpPhase('idle');
+                setUpPct(0);
+              }
+            }}
+          />
+          <Button
+            icon={<FileUp size={16} />}
+            onClick={() => void installFromFile()}
+            loading={busyUp}
+            disabled={busy || !upFile}
+          >
+            {busyUp ? (upPhase === 'uploading' ? `Upload läuft … ${upPct}%` : 'Update läuft …') : 'Firmware hochladen'}
+          </Button>
+        </div>
+        {(upPhase === 'uploading' || upPhase === 'installing') && (
+          <div className="ota-progress">
+            <div className="slider-head">
+              <span className="field-label">
+                {upPhase === 'uploading'
+                  ? `Firmware wird übertragen … ${upPct}%`
+                  : 'Firmware wird geschrieben, Console startet neu …'}
+              </span>
+              <span className="slider-value">{upPct}%</span>
+            </div>
+            <ProgressBar value={upPct} tone="accent" />
+          </div>
+        )}
+        {upError && (
+          <Callout tone="danger" title="Update fehlgeschlagen">{upError}</Callout>
+        )}
+        {upPhase === 'done' && (
+          <Callout tone="success" title="Update abgeschlossen">
+            Die Firmware{upDoneSize ? ` (${formatBytes(upDoneSize)})` : ''} wurde geschrieben und die Console ist neu gestartet. Deine Einstellungen bleiben erhalten.
+          </Callout>
+        )}
+        <div className="callout callout-info" style={{ marginTop: 14 }}>
+          <span className="callout-icon"><ShieldCheck size={16} /></span>
+          <div className="callout-body">
+            <div className="callout-text">
+              Die Datei wird per <code>POST /api/update/upload</code> an die Console übertragen und in die freie OTA-Partition geschrieben. Der Fortschritt erscheint auch auf dem Touchdisplay.
+            </div>
+          </div>
+        </div>
+      </Card>
+
       <div className="two-col">
         <Card eyebrow="NEUSTART" title="Gerät neu starten" subtitle="Beendet alle Verbindungen und startet die Console neu. Einstellungen bleiben erhalten.">
           <div className="danger-actions">
@@ -357,7 +452,7 @@ export function FirmwarePage() {
         }
       >
         <p>
-          Dabei werden <strong>WLAN-Zugang und Druckerdaten</strong> unwiderruflich gelöscht. Die Console startet anschließend im Hotspot-Modus mit dem Hotspot <code>BambuTagger-Console</code> und der Adresse <code>192.168.4.1</code>.
+          Dabei werden <strong>WLAN-Zugang und Druckerdaten</strong> unwiderruflich gelöscht. Die Console startet anschließend im Hotspot-Modus mit dem Hotspot <code>BambuTagger-Console</code> (Passwort <code>987654321</code>) und der Adresse <code>192.168.4.1</code>.
         </p>
         <TextField
           label="Zur Bestätigung RESET eingeben"

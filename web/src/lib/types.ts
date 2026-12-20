@@ -67,6 +67,7 @@ export interface PrinterPublicConfig {
   ip: string;
   serial: string;
   accessCodeSet: boolean;
+  previewIp?: string;
 }
 
 export interface WifiConfig {
@@ -83,7 +84,7 @@ export interface ConfigResponse {
 
 export interface PrinterUpdate {
   count: number;
-  printers: { ip: string; serial: string; accessCode?: string }[];
+  printers: { ip: string; serial: string; accessCode?: string; previewIp?: string }[];
 }
 
 export interface WifiUpdate {

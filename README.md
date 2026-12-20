@@ -151,14 +151,14 @@ python scripts/embed_web.py
 
 ## Web Interface
 
-Open a browser at `http://bambutagger-console.local` (mDNS) or the device IP shown in the sidebar / serial log. In setup mode without saved WiFi credentials the Console opens the open hotspot **BambuTagger-Console** and serves the same web UI at `http://192.168.4.1`.
+Open a browser at `http://bambutagger-console.local` (mDNS) or the device IP shown in the sidebar / serial log. In setup mode without saved WiFi credentials the Console opens the WPA2 hotspot **BambuTagger-Console** (password `987654321`) and serves the same web UI at `http://192.168.4.1`.
 
 The UI is in German and adapts to desktop and mobile:
 
 | Page | Description |
 |------|-------------|
 | **Übersicht** | Live dashboard with console status, WLAN, stats and one printer card per configured printer (progress, remaining time, temperatures, layer, speed, preview box alternating every 5 s between thumbnail and camera still) |
-| **Drucker** | Configure 1–4 printers: IP/hostname, serial number and access code. Codes are stored on the device only and never returned in plain text |
+| **Drucker** | Configure 1–4 printers: IP/hostname, serial number, access code and an optional **preview/camera IP** (direct printer address for FTPS thumbnail + camera port 6000 when the Console reaches MQTT through a proxy/gateway). Codes are stored on the device only and never returned in plain text |
 | **Netzwerk** | Current WLAN/hotspot status and changing the 2.4 GHz WiFi credentials (save & reboot) |
 | **Anleitung** | Step-by-step setup, connection data and troubleshooting |
 | **Firmware** | System info, memory usage, GitHub release check, one-click OTA update, reboot and factory reset |
@@ -177,11 +177,12 @@ The UI is in German and adapts to desktop and mobile:
 | `GET` | `/api/status` | `meta`, `network`, live `printers[]` (same data as display) and `ota` state |
 | `GET` | `/api/config` | Saved WiFi (SSID, `passSet`, hostname), printer count and printer entries (`accessCodeSet`) |
 | `PUT` | `/api/config/wifi` | Save SSID and optional password (`{"ssid":"…","pass":"…"}`) → `{rebootRequired, config}` |
-| `PUT` | `/api/config/printers` | Save 1–4 printers (`{"count":N,"printers":[{ip,serial,accessCode?}]}`) → `{rebootRequired, config}` |
+| `PUT` | `/api/config/printers` | Save 1–4 printers (`{"count":N,"printers":[{ip,serial,accessCode?,previewIp?}]}`) → `{rebootRequired, config}` |
 | `GET` | `/api/thumb?idx=0&t=GEN` | Current print thumbnail PNG (from PSRAM) |
 | `GET` | `/api/camera?idx=0&t=GEN` | Latest chamber-camera JPEG still (from PSRAM, updated while printing/paused) |
 | `GET` | `/api/release` | Check latest GitHub release (`{"tag":"v…","update":true|false}`) |
 | `POST` | `/api/update/github` | Download and flash latest GitHub release, then reboot |
+| `POST` | `/api/update/upload` | Local firmware upload (multipart field `firmware`), writes to the free OTA partition with on-screen progress, then reboots |
 | `POST` | `/api/system/reboot` | Reboot the Console |
 | `POST` | `/api/system/reset` | Factory reset (`{"confirm":"RESET"}`): clears NVS, boots into hotspot mode |
 
@@ -253,7 +254,7 @@ The embedded web UI mirrors the same data and is described under [Web Interface]
 | Access Code | (empty, uses `DEFAULT_BAMBU_CODE` in config.h) |
 | Max Printers | 4 |
 | Hostname | `bambutagger-console` (mDNS: `http://bambutagger-console.local`) |
-| Setup Hotspot | `BambuTagger-Console` (open, no password, `http://192.168.4.1`) |
+| Setup Hotspot | `BambuTagger-Console` (WPA2, password `987654321`, `http://192.168.4.1`) |
 | MQTT TLS | Yes (port 8883, no cert verify) |
 
 ---

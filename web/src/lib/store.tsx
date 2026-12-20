@@ -34,6 +34,7 @@ interface ConsoleContextValue {
   updatePrinters(update: PrinterUpdate): Promise<{ rebootRequired: boolean }>;
   checkRelease(): Promise<ReleaseInfo>;
   updateFromGithub(): Promise<GithubUpdateResponse>;
+  uploadFirmware(file: File, onProgress?: (pct: number) => void): Promise<{ size?: number }>;
   reboot(): Promise<void>;
   factoryReset(): Promise<void>;
   connectRemote(url: string): Promise<boolean>;
@@ -242,6 +243,11 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
   const checkRelease = useCallback(() => requireBackend().checkRelease(), [requireBackend]);
   const updateFromGithub = useCallback(() => requireBackend().updateFromGithub(), [requireBackend]);
 
+  const uploadFirmware = useCallback(
+    (file: File, onProgress?: (pct: number) => void) => requireBackend().uploadFirmware(file, onProgress),
+    [requireBackend],
+  );
+
   const reboot = useCallback(async () => {
     const b = requireBackend();
     try {
@@ -341,6 +347,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       updatePrinters,
       checkRelease,
       updateFromGithub,
+      uploadFirmware,
       reboot,
       factoryReset,
       connectRemote,
@@ -363,6 +370,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       updatePrinters,
       checkRelease,
       updateFromGithub,
+      uploadFirmware,
       reboot,
       factoryReset,
       connectRemote,

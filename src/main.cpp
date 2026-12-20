@@ -122,9 +122,10 @@ static void loadCredentials() {
     g_printer_count = prefs.getInt("bam_count", 0);
     if (g_printer_count == 0) {
         if (prefs.isKey("bam_ip")) {
-            prefs.getString("bam_ip",     g_printer_cfg[0].ip,     sizeof(g_printer_cfg[0].ip));
-            prefs.getString("bam_serial", g_printer_cfg[0].serial, sizeof(g_printer_cfg[0].serial));
-            prefs.getString("bam_code",   g_printer_cfg[0].code,   sizeof(g_printer_cfg[0].code));
+            prefs.getString("bam_ip",      g_printer_cfg[0].ip,         sizeof(g_printer_cfg[0].ip));
+            prefs.getString("bam_serial",  g_printer_cfg[0].serial,     sizeof(g_printer_cfg[0].serial));
+            prefs.getString("bam_code",    g_printer_cfg[0].code,       sizeof(g_printer_cfg[0].code));
+            prefs.getString("bam_preview", g_printer_cfg[0].preview_ip, sizeof(g_printer_cfg[0].preview_ip));
             g_printer_count = 1;
         }
     } else {
@@ -136,6 +137,8 @@ static void loadCredentials() {
             prefs.getString(key, g_printer_cfg[i].serial, sizeof(g_printer_cfg[i].serial));
             snprintf(key, sizeof(key), "bam_code_%d", i);
             prefs.getString(key, g_printer_cfg[i].code, sizeof(g_printer_cfg[i].code));
+            snprintf(key, sizeof(key), "bam_preview_%d", i);
+            prefs.getString(key, g_printer_cfg[i].preview_ip, sizeof(g_printer_cfg[i].preview_ip));
         }
     }
     prefs.end();
@@ -182,11 +185,19 @@ static void connectWifi() {
     }
 }
 
+// Thumbnail (FTPS) and camera (:6000) talk directly to the printer. When MQTT
+// is reached through a proxy/gateway (PrinterConfig::ip), an optional
+// preview_ip can point those two services at the real printer address.
+static const char *printerPreviewHost(int i) {
+    if (i < 0 || i >= MAX_PRINTERS) return "";
+    return g_printer_cfg[i].preview_ip[0] ? g_printer_cfg[i].preview_ip : g_printer_cfg[i].ip;
+}
+
 static void reconnectAll() {
     if (WiFi.status() != WL_CONNECTED) connectWifi();
     for (int i = 0; i < g_printer_count; i++) {
         g_bambu[i].begin(g_printer_cfg[i].ip, g_printer_cfg[i].serial, g_printer_cfg[i].code);
-        g_ftp[i].begin(g_printer_cfg[i].ip, g_printer_cfg[i].code);
+        g_ftp[i].begin(printerPreviewHost(i), g_printer_cfg[i].code);
     }
 }
 
@@ -365,7 +376,7 @@ static void networkTask(void *param) {
             }
         });
         g_bambu[i].begin(g_printer_cfg[i].ip, g_printer_cfg[i].serial, g_printer_cfg[i].code);
-        g_ftp[i].begin(g_printer_cfg[i].ip, g_printer_cfg[i].code);
+        g_ftp[i].begin(printerPreviewHost(i), g_printer_cfg[i].code);
         {
             char name[32];
             snprintf(name, sizeof(name), "Printer %d", i + 1);
@@ -428,7 +439,7 @@ static void networkTask(void *param) {
                 const PrinterStatus &st = g_bambu[i].status();
                 bool active = net_ok && g_bambu[i].isConnectedOrFresh() &&
                               (st.state == PrintState::RUNNING || st.state == PrintState::PAUSE);
-                cameraService(i, active, g_printer_cfg[i].ip, g_printer_cfg[i].code);
+                cameraService(i, active, printerPreviewHost(i), g_printer_cfg[i].code);
             }
         }
 
@@ -516,7 +527,7 @@ static void _show_portal_screen() {
 
     struct Step { const char *icon; const char *text; };
     const Step steps[3] = {
-        { LV_SYMBOL_WIFI, "Connect to WiFi:  BambuTagger-Console" },
+        { LV_SYMBOL_WIFI, "WiFi: BambuTagger-Console  PW: 987654321" },
         { LV_SYMBOL_DIRECTORY, "Open browser:  http://192.168.4.1" },
         { LV_SYMBOL_SAVE, "Enter WiFi + printer details and tap Save." },
     };
@@ -576,7 +587,7 @@ static void _show_portal_screen() {
     lv_obj_align(led, LV_ALIGN_LEFT_MID, 10, 0);
 
     lv_obj_t *status = lv_label_create(st);
-    lv_label_set_text(status, "Setup Hotspot ready");
+    lv_label_set_text(status, "Setup Hotspot ready - Passwort: 987654321");
     lv_obj_set_style_text_font(status, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(status, UI_COLOR_ACCENT, 0);
     lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_CENTER, 0);
@@ -886,6 +897,7 @@ static lv_obj_t *_ota_msg         = nullptr;
 
 void ota_display_begin() {
     LV_LOCK();
+    lv_timer_handler();
     if (!_ota_overlay) {
         _ota_overlay = lv_obj_create(lv_scr_act());
         lv_obj_set_size(_ota_overlay, LCD_WIDTH, LCD_HEIGHT);
@@ -969,6 +981,9 @@ void ota_display_progress(int percent, const char *msg) {
     LV_LOCK();
     if (_ota_bar)  lv_bar_set_value(_ota_bar, percent, LV_ANIM_ON);
     if (_ota_msg)  lv_label_set_text(_ota_msg, msg);
+    // Called from the blocking HTTP handler (Core 1 loop thread): render now
+    // so the progress overlay is visible while the firmware is transferred.
+    lv_timer_handler();
     LV_UNLOCK();
 }
 
@@ -977,5 +992,6 @@ void ota_display_end() {
     if (_ota_overlay) {
         lv_obj_add_flag(_ota_overlay, LV_OBJ_FLAG_HIDDEN);
     }
+    lv_timer_handler();
     LV_UNLOCK();
 }

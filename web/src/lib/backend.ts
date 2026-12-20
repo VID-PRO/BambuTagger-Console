@@ -17,6 +17,7 @@ export interface Backend {
   updatePrinters(update: PrinterUpdate): Promise<{ config: ConfigResponse; rebootRequired: boolean }>;
   checkRelease(): Promise<ReleaseInfo>;
   updateFromGithub(): Promise<GithubUpdateResponse>;
+  uploadFirmware(file: File, onProgress?: (pct: number) => void): Promise<{ size?: number }>;
   reboot(): Promise<void>;
   factoryReset(): Promise<void>;
 }
@@ -97,6 +98,34 @@ export class HttpBackend implements Backend {
   }
   updateFromGithub() {
     return httpJson<GithubUpdateResponse>(this.baseUrl, '/api/update/github', { method: 'POST' }, 180000);
+  }
+  uploadFirmware(file: File, onProgress?: (pct: number) => void): Promise<{ size?: number }> {
+    return new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('POST', `${this.baseUrl}/api/update/upload`);
+      xhr.timeout = 180000;
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable && onProgress) onProgress(Math.round((e.loaded / e.total) * 100));
+      };
+      xhr.onload = () => {
+        let data: { ok?: boolean; size?: number; error?: string } | null = null;
+        try {
+          data = xhr.responseText ? JSON.parse(xhr.responseText) : null;
+        } catch {
+          /* not json */
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && data && data.ok !== false) {
+          resolve({ size: data.size });
+        } else {
+          reject(new ApiError(data?.error || `${xhr.status} ${xhr.statusText}`, xhr.status));
+        }
+      };
+      xhr.onerror = () => reject(new ApiError('Netzwerkfehler beim Firmware-Upload.'));
+      xhr.ontimeout = () => reject(new ApiError('Zeitüberschreitung beim Firmware-Upload.'));
+      const fd = new FormData();
+      fd.append('firmware', file, file.name);
+      xhr.send(fd);
+    });
   }
   async reboot() {
     await httpJson(this.baseUrl, '/api/system/reboot', { method: 'POST' }, 4000);
