@@ -74,8 +74,8 @@ Screenshots are taken from the built-in demo mode (`?demo=1`) of the embedded we
 ## Hardware
 
 <p align="center">
-  <img src="Pics/main.jpg" alt="BambuTagger-Console with 800x480 touch display" width="420"><br>
-  <sub>BambuTagger-Console on the Sunton ESP32-8048S043 (800×480 touch display)</sub>
+  <img src="Pics/main.jpg" alt="BambuTagger-Console 800x480 display UI showing the Status screen for an active print" width="420"><br>
+  <sub>BambuTagger-Console display UI on the Sunton ESP32-8048S043 (800×480 touch display) — Status screen</sub>
 </p>
 
 ### Bill of Materials
@@ -193,6 +193,31 @@ Legacy paths (`/config/wifi`, `/config/printers`, `/update`, `/save`) redirect t
 ## Display UI
 
 The 800×480 touchscreen uses the same dark SpoolBuddy-style layout as BambuTagger-SpoolBuddy: a 40 px header with the BambuTagger wordmark plus WiFi and MQTT icons, a live status strip, and a 48 px bottom tab bar for **Status**, **Printer** and **WiFi**. The content area shows live printer cards, the printer detail view with preview card and Pause/Stop controls, and the WiFi/printer settings screens.
+
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/display/status.png"><img src="docs/images/display/status.png" alt="Console display Status screen for an active print with progress bar, temperatures, layers, remaining time, job, preview card and Pause/Stop controls" width="380"></a><br>
+      <sub><b>Status</b> — single-printer detail with progress, temperatures, layers, job, preview card and Pause/Stop controls</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/display/overview.png"><img src="docs/images/display/overview.png" alt="Console display overview grid with four compact printer cards showing state, job, progress, temperatures and remaining time" width="380"></a><br>
+      <sub><b>Overview</b> — multi-printer grid with live state, job, progress, temperatures and remaining time</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/images/display/printer-settings.png"><img src="docs/images/display/printer-settings.png" alt="Console display Printer Settings with printer count and per-printer IP address, serial number and access code fields" width="380"></a><br>
+      <sub><b>Printer Settings</b> — printer count and per-printer IP address, serial number and access code</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/images/display/wifi-settings.png"><img src="docs/images/display/wifi-settings.png" alt="Console display WiFi Settings with SSID and password fields, connection status, Firmware Upgrade button and Calibrate/Save buttons" width="380"></a><br>
+      <sub><b>WiFi Settings</b> — SSID/password, connection status, firmware upgrade, calibration and save</sub>
+    </td>
+  </tr>
+</table>
+
+Display screenshots show the rendered 800×480 on-device UI (demo data) with the same dark SpoolBuddy layout used by the firmware.
 
 The embedded web UI mirrors the same data and is described under [Web Interface](#web-interface).
 
