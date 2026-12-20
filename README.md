@@ -10,6 +10,20 @@ Multi-printer touchscreen dashboard for Bambu Lab printers. Runs on the Sunton E
 
 ---
 
+## Screenshots
+
+| Live overview & printer cards | Printer configuration |
+| --- | --- |
+| [![Console web UI overview with live printer cards, progress, temperatures and status rail](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Printer configuration for up to four printers with IP, serial number and access code](docs/screenshots/printer.png)](docs/screenshots/printer.png) |
+| **Network & hotspot** | **Setup guide** |
+| [![Network settings with WiFi status, RSSI, hostname, hotspot info and credentials](docs/screenshots/network.png)](docs/screenshots/network.png) | [![Step-by-step setup guide for WiFi, printers and firmware updates](docs/screenshots/guide.png)](docs/screenshots/guide.png) |
+| **Firmware, OTA & diagnostics** | |
+| [![Firmware page with device info, memory usage, GitHub release check and OTA install](docs/screenshots/firmware.png)](docs/screenshots/firmware.png) | |
+
+Screenshots are taken from the built-in demo mode (`?demo=1`) of the embedded web UI.
+
+---
+
 ## Features
 
 | Category | Details |
