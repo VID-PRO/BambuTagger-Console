@@ -39,6 +39,7 @@ interface ConsoleContextValue {
   connectRemote(url: string): Promise<boolean>;
   switchToDemo(): void;
   thumbUrl(idx: number, gen: number): string;
+  cameraUrl(idx: number, gen: number): string;
 }
 
 const ConsoleContext = createContext<ConsoleContextValue | null>(null);
@@ -317,6 +318,12 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     return `${b.baseUrl}/api/thumb?idx=${idx}&t=${gen}`;
   }, []);
 
+  const cameraUrl = useCallback((idx: number, gen: number) => {
+    const b = backendRef.current;
+    if (!b || b.kind === 'demo') return '';
+    return `${b.baseUrl}/api/camera?idx=${idx}&t=${gen}`;
+  }, []);
+
   const value: ConsoleContextValue = useMemo(
     () => ({
       ready,
@@ -339,6 +346,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       connectRemote,
       switchToDemo,
       thumbUrl,
+      cameraUrl,
     }),
     [
       ready,
@@ -360,6 +368,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       connectRemote,
       switchToDemo,
       thumbUrl,
+      cameraUrl,
     ],
   );
 

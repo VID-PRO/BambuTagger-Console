@@ -63,7 +63,7 @@ Screenshots are taken from the built-in demo mode (`?demo=1`) of the embedded we
 |----------|---------|
 | **Multi-printer** | Up to 4 printers on one screen; grid overview + full-screen detail per printer |
 | **Live MQTT** | Connects directly to each printer on LAN (no cloud); nozzle / bed / chamber temps, progress, layers, remaining time, speed |
-| **Thumbnails** | Downloads print thumbnail via FTPS and displays it on both grid cards and detail views |
+| **Thumbnail & Kamera** | Downloads print thumbnail via FTPS and displays it on grid cards, detail views and the web dashboard; while printing/paused/finished it alternates every 5 s with a live chamber-camera still (TLS port 6000, `mem:/26`, same as Knomi) and falls back to the thumbnail permanently when the camera is unavailable |
 | **Web UI** | Modern German UI (Overview, Printers, Network, Guide, Firmware) embedded as gzip assets; live printer cards, WiFi + up to 4 printers, demo mode, responsive |
 | **OTA updates** | One-click firmware update from GitHub Releases via web UI or touchscreen with on-screen progress |
 | **Persistent config** | All settings stored in ESP32 NVS, survives reboots, backward-compatible migration from single-printer format |
@@ -157,7 +157,7 @@ The UI is in German and adapts to desktop and mobile:
 
 | Page | Description |
 |------|-------------|
-| **Übersicht** | Live dashboard with console status, WLAN, stats and one printer card per configured printer (progress, remaining time, temperatures, layer, speed, thumbnail) |
+| **Übersicht** | Live dashboard with console status, WLAN, stats and one printer card per configured printer (progress, remaining time, temperatures, layer, speed, preview box alternating every 5 s between thumbnail and camera still) |
 | **Drucker** | Configure 1–4 printers: IP/hostname, serial number and access code. Codes are stored on the device only and never returned in plain text |
 | **Netzwerk** | Current WLAN/hotspot status and changing the 2.4 GHz WiFi credentials (save & reboot) |
 | **Anleitung** | Step-by-step setup, connection data and troubleshooting |
@@ -179,6 +179,7 @@ The UI is in German and adapts to desktop and mobile:
 | `PUT` | `/api/config/wifi` | Save SSID and optional password (`{"ssid":"…","pass":"…"}`) → `{rebootRequired, config}` |
 | `PUT` | `/api/config/printers` | Save 1–4 printers (`{"count":N,"printers":[{ip,serial,accessCode?}]}`) → `{rebootRequired, config}` |
 | `GET` | `/api/thumb?idx=0&t=GEN` | Current print thumbnail PNG (from PSRAM) |
+| `GET` | `/api/camera?idx=0&t=GEN` | Latest chamber-camera JPEG still (from PSRAM, updated while printing/paused) |
 | `GET` | `/api/release` | Check latest GitHub release (`{"tag":"v…","update":true|false}`) |
 | `POST` | `/api/update/github` | Download and flash latest GitHub release, then reboot |
 | `POST` | `/api/system/reboot` | Reboot the Console |
@@ -192,7 +193,7 @@ Legacy paths (`/config/wifi`, `/config/printers`, `/update`, `/save`) redirect t
 
 ## Display UI
 
-The 800×480 touchscreen uses the same dark SpoolBuddy-style layout as BambuTagger-SpoolBuddy: a 40 px header with the BambuTagger wordmark plus WiFi and MQTT icons, a live status strip, and a 48 px bottom tab bar for **Status**, **Printer** and **WiFi**. The content area shows live printer cards, the printer detail view with preview card and Pause/Stop controls, and the WiFi/printer settings screens.
+The 800×480 touchscreen uses the same dark SpoolBuddy-style layout as BambuTagger-SpoolBuddy: a 40 px header with the BambuTagger wordmark plus WiFi and MQTT icons, a live status strip, and a 48 px bottom tab bar for **Status**, **Printer** and **WiFi**. The content area shows live printer cards, the printer detail view with preview card and Pause/Stop controls, and the WiFi/printer settings screens. While a job is running or paused, the preview card (and the overview cards) alternates every 5 seconds between the FTPS job thumbnail and a live chamber-camera still; if the camera is not reachable, the thumbnail stays visible permanently.
 
 <table>
   <tr>
@@ -234,6 +235,7 @@ The embedded web UI mirrors the same data and is described under [Web Interface]
 | Subscribe | `device/<SERIAL>/report` |
 | Publish | `device/<SERIAL>/request` |
 | Thumbnail | FTPS (implicit TLS, port 990) at `/cache/` |
+| Live camera | TLS port 6000, JPEG frame of `mem:/26` (Bambu Studio "Printer Preview"); requires LAN liveview / LAN Only Liveview on the printer |
 
 > [!NOTE]
 > TLS certificate verification is skipped — Bambu uses a self-signed certificate. All communication stays on your local network.

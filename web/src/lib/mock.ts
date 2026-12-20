@@ -119,6 +119,8 @@ export class MockBackend implements Backend {
         sd_present: Boolean(serial),
         has_thumb: false,
         thumb_gen: 0,
+        has_camera: false,
+        camera_gen: 0,
       });
     }
 

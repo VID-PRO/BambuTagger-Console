@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { formatEta, formatTemp, progressTone, stateLabelDe, stateTone } from '../lib/format';
 import { useConsole } from '../lib/store';
@@ -9,7 +10,34 @@ export function PrinterCard({ printer }: { printer: PrinterLive }) {
   const state = (printer.state || '').toUpperCase();
   const running = state === 'RUNNING';
   const progress = Math.max(0, Math.min(100, Math.round(printer.progress || 0)));
+
+  // Preview box: alternate every 5 s between job thumbnail and live camera
+  // still while a job is running/paused/finished (Knomi behaviour). Falls back
+  // to the thumbnail permanently while no camera frame is available.
+  const printLike = state === 'RUNNING' || state === 'PAUSE' || state === 'FINISH';
+  const canAlt = printLike && printer.has_camera && printer.has_thumb;
+  const [camPhase, setCamPhase] = useState(false);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setCamPhase(false);
+  }, [printer.idx, printer.job_name, printer.plate_num]);
+
+  useEffect(() => {
+    setCamPhase(false);
+    if (!canAlt) return;
+    const timer = window.setInterval(() => setCamPhase((v) => !v), 5000);
+    return () => window.clearInterval(timer);
+  }, [canAlt, printer.idx]);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [printer.thumb_gen, printer.camera_gen, camPhase]);
+
+  const showCamera = printLike && printer.has_camera && !imgError && (camPhase || !printer.has_thumb);
   const thumbSrc = printer.has_thumb ? k.thumbUrl(printer.idx, printer.thumb_gen) : '';
+  const cameraSrc = printer.has_camera ? k.cameraUrl(printer.idx, printer.camera_gen) : '';
+  const imgSrc = showCamera ? cameraSrc : thumbSrc;
   const name = printer.name || `Drucker ${printer.idx + 1}`;
   const jobLabel = printer.job_name || (running ? 'Druckauftrag läuft' : state === 'FINISH' ? 'Letzter Auftrag abgeschlossen' : 'Kein aktiver Druckauftrag');
 
@@ -24,19 +52,17 @@ export function PrinterCard({ printer }: { printer: PrinterLive }) {
       </header>
 
       <div className="printer-live-body">
-        <div className="thumb-box" aria-label={`Vorschau ${name}`}>
+        <div className="thumb-box" aria-label={`${showCamera ? 'Kamera' : 'Vorschau'} ${name}`}>
           <span className="thumb-placeholder">
             <Printer size={26} />
-            <small>Vorschau</small>
+            <small>{showCamera ? 'Kamera' : 'Vorschau'}</small>
           </span>
-          {thumbSrc && (
+          {imgSrc && !imgError && (
             <img
-              src={thumbSrc}
-              alt={`Druckvorschau ${name}`}
+              src={imgSrc}
+              alt={showCamera ? `Kamera ${name}` : `Druckvorschau ${name}`}
               loading="lazy"
-              onError={(e) => {
-                e.currentTarget.style.display = 'none';
-              }}
+              onError={() => setImgError(true)}
             />
           )}
         </div>

@@ -52,6 +52,8 @@ export interface PrinterLive {
   sd_present: boolean;
   has_thumb: boolean;
   thumb_gen: number;
+  has_camera: boolean;
+  camera_gen: number;
 }
 
 export interface StatusResponse {

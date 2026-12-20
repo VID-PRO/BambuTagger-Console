@@ -27,6 +27,7 @@
 #include "config.h"
 #include "ui/web_dashboard.h"
 #include "ui/web_assets.h"
+#include "bambu/camera.h"
 #include "ota_update.h"
 
 // Forward-declared in main.cpp — show OTA progress on the display
@@ -231,6 +232,8 @@ static void _handle_api_status() {
         p["sd_present"]    = g_web_status[i].sd_present;
         p["has_thumb"]     = g_web_status[i].has_thumb;
         p["thumb_gen"]     = g_web_status[i].thumb_gen;
+        p["has_camera"]    = cameraHasFrame(i);
+        p["camera_gen"]    = cameraWebGen(i);
     }
 
     JsonObject ota = root["ota"].to<JsonObject>();
@@ -380,6 +383,24 @@ static void _handle_api_thumb() {
     }
     _portal_server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
     _portal_server.send_P(200, "image/png", (const char *)g_web_thumb_buf[idx], g_web_thumb_sz[idx]);
+}
+
+// Latest chamber-camera JPEG still (TLS :6000 mem:/26, fetched while printing).
+static void _handle_api_camera() {
+    int idx = _portal_server.hasArg("idx") ? _portal_server.arg("idx").toInt() : -1;
+    if (idx < 0 || idx >= g_web_printer_count || idx >= MAX_PRINTERS) {
+        _portal_server.send(404, "text/plain", "");
+        return;
+    }
+    const uint8_t *data = nullptr;
+    uint32_t len = 0;
+    if (!cameraLockJpeg(idx, &data, &len) || !data || len == 0) {
+        _portal_server.send(404, "text/plain", "");
+        return;
+    }
+    _portal_server.sendHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+    _portal_server.send_P(200, "image/jpeg", (const char *)data, len);
+    cameraUnlockJpeg();
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -680,6 +701,7 @@ static void _portal_register_routes() {
     _portal_server.on("/api/config/wifi", HTTP_PUT, _handle_put_wifi);
     _portal_server.on("/api/config/printers", HTTP_PUT, _handle_put_printers);
     _portal_server.on("/api/thumb", HTTP_GET, _handle_api_thumb);
+    _portal_server.on("/api/camera", HTTP_GET, _handle_api_camera);
     _portal_server.on("/api/release", HTTP_GET, _handle_api_release);
     _portal_server.on("/api/update/github", HTTP_POST, _handle_update_github);
     _portal_server.on("/api/system/reboot", HTTP_POST, _handle_system_reboot);

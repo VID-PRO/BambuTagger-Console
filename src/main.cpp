@@ -32,6 +32,7 @@
 #include "bambu/bambu_client.h"
 #include "bambu/bambu_tls_client.h"
 #include "bambu/ftps_client.h"
+#include "bambu/camera.h"
 #include "ui/ui_manager.h"
 #include "ui/ui_theme.h"
 #include "ui/logo_wordmark.h"
@@ -60,12 +61,24 @@ static FtpsClient     g_ftp[MAX_PRINTERS];
 
 // Thumbnail state (written by FTP task, read by LVGL task)
 static SemaphoreHandle_t g_thumb_mutex = nullptr;
-static uint8_t           *g_thumb_buf  = nullptr;   // raw PNG bytes in PSRAM
+static uint8_t           *g_thumb_buf  = nullptr;   // raw PNG bytes in PSRAM (scratch)
 static size_t             g_thumb_sz   = 0;
-static lv_img_dsc_t       g_thumb_dsc  = {};
-static uint8_t           *g_thumb_rgb  = nullptr;   // decoded RGB565 in PSRAM
+static lv_img_dsc_t       g_thumb_dsc[MAX_PRINTERS] = {};   // decoded per printer
+static uint8_t           *g_thumb_rgb[MAX_PRINTERS] = {};   // decoded RGB565 in PSRAM
 static bool               g_thumb_ready= false;     // new frame available
 static int                g_thumb_ready_pi = -1;    // printer index for ready frame
+static int                g_thumb_fail_pi  = -1;    // printer index whose download failed
+
+// Preview card: alternate every 5 s between the FTPS job thumbnail and the
+// live camera still while a job is running/paused/finished (Core 1 only).
+static bool           g_thumb_valid[MAX_PRINTERS]  = {};
+static PrintState     g_last_state[MAX_PRINTERS]   = {};
+static uint8_t        g_preview_src[MAX_PRINTERS]  = {};   // 0 none, 1 thumb, 2 camera
+static uint32_t       g_cam_seen_rev[MAX_PRINTERS] = {};
+static bool           g_alt_active[MAX_PRINTERS]   = {};
+static bool           g_alt_show_cam[MAX_PRINTERS] = {};
+static uint32_t       g_alt_phase_ms[MAX_PRINTERS] = {};
+static const uint32_t PREVIEW_ALT_MS = 5000;
 
 // ── Deferred LVGL update queue ───────────────────────────────
 // MQTT callback enqueues status snapshots; main loop drains them
@@ -218,16 +231,18 @@ static void thumbTask(void *param) {
         }
         g_web_printer_count = g_printer_count;
 
+        if (req.printer < 0 || req.printer >= MAX_PRINTERS) continue;
+
         if (png_sz == 0) {
             log_w("Thumbnail download failed, showing placeholder");
-            LV_LOCK();
-            g_ui.statusScreen(req.printer).clearThumbnail();
-            LV_UNLOCK();
+            xSemaphoreTake(g_thumb_mutex, portMAX_DELAY);
+            g_thumb_fail_pi = req.printer;
+            xSemaphoreGive(g_thumb_mutex);
             continue;
         }
-        if (!g_thumb_rgb) {
-            g_thumb_rgb = (uint8_t *)ps_malloc(THUMB_W * THUMB_H * 2);
-            if (!g_thumb_rgb) { log_e("ps_malloc thumb_rgb failed"); continue; }
+        if (!g_thumb_rgb[req.printer]) {
+            g_thumb_rgb[req.printer] = (uint8_t *)ps_malloc(THUMB_W * THUMB_H * 2);
+            if (!g_thumb_rgb[req.printer]) { log_e("ps_malloc thumb_rgb failed"); continue; }
         }
 
         lgfx::LGFX_Sprite sprite(&lcd);
@@ -248,14 +263,15 @@ static void thumbTask(void *param) {
             }
             sprite.drawPng(g_thumb_buf, png_sz, 0, 0, THUMB_W, THUMB_H,
                            0, 0, scale, scale, lgfx::datum_t::middle_center);
-            sprite.readRect(0, 0, THUMB_W, THUMB_H, (lgfx::rgb565_t *)g_thumb_rgb);
+            sprite.readRect(0, 0, THUMB_W, THUMB_H, (lgfx::rgb565_t *)g_thumb_rgb[req.printer]);
             sprite.deleteSprite();
 
-            g_thumb_dsc.header.w   = THUMB_W;
-            g_thumb_dsc.header.h   = THUMB_H;
-            g_thumb_dsc.header.cf  = LV_COLOR_FORMAT_RGB565;
-            g_thumb_dsc.data_size  = THUMB_W * THUMB_H * 2;
-            g_thumb_dsc.data       = g_thumb_rgb;
+            lv_img_dsc_t &dsc = g_thumb_dsc[req.printer];
+            dsc.header.w   = THUMB_W;
+            dsc.header.h   = THUMB_H;
+            dsc.header.cf  = LV_COLOR_FORMAT_RGB565;
+            dsc.data_size  = THUMB_W * THUMB_H * 2;
+            dsc.data       = g_thumb_rgb[req.printer];
 
             xSemaphoreTake(g_thumb_mutex, portMAX_DELAY);
             g_thumb_ready = true;
@@ -400,6 +416,20 @@ static void networkTask(void *param) {
             // g_bambu[i] updates _last_data_time in _onMessage().
             // If we ever received data on this instance, check freshness.
             if (g_bambu[i].isConnectedOrFresh()) any_mqtt = true;
+        }
+
+        // Keep the camera sessions in sync with the print state: the chamber
+        // camera is only fetched while printing or paused (Knomi behaviour).
+        static unsigned long last_cam_service = 0;
+        if (millis() - last_cam_service >= 1000) {
+            last_cam_service = millis();
+            bool net_ok = (WiFi.status() == WL_CONNECTED);
+            for (int i = 0; i < g_printer_count && i < MAX_PRINTERS; i++) {
+                const PrinterStatus &st = g_bambu[i].status();
+                bool active = net_ok && g_bambu[i].isConnectedOrFresh() &&
+                              (st.state == PrintState::RUNNING || st.state == PrintState::PAUSE);
+                cameraService(i, active, g_printer_cfg[i].ip, g_printer_cfg[i].code);
+            }
         }
 
         bool wifi_ok = (WiFi.status() == WL_CONNECTED);
@@ -676,7 +706,93 @@ void setup() {
     // Spawn thumbnail task on Core 0
     xTaskCreatePinnedToCore(thumbTask,   "thumb",   20480, nullptr, 1, &g_thumb_task_handle, 0);
 
+    // Spawn live-camera task on Core 0 (alternates with the thumbnail preview)
+    cameraInit();
+
     log_i("Setup complete");
+}
+
+// ─────────────────────────────────────────────────────────────
+// Preview card: job thumbnail <-> live camera still (Core 1, LV_LOCK held)
+// ─────────────────────────────────────────────────────────────
+static void previewShowThumb(int pi) {
+    if (pi < 0 || pi >= MAX_PRINTERS || !g_thumb_valid[pi]) return;
+    g_ui.statusScreen(pi).setThumbnail(&g_thumb_dsc[pi]);
+    g_ui.overviewScreen().setThumbnail(pi, &g_thumb_dsc[pi]);
+    g_preview_src[pi] = 1;
+}
+
+static void previewShowCamera(int pi) {
+    if (pi < 0 || pi >= MAX_PRINTERS) return;
+    const lv_img_dsc_t *dsc = cameraLockFrame(pi);
+    if (!dsc) return;
+    g_ui.statusScreen(pi).setThumbnail(dsc);
+    g_ui.overviewScreen().setThumbnail(pi, dsc);
+    cameraUnlockFrame();
+    g_preview_src[pi] = 2;
+}
+
+static void previewOnThumbReady(int pi) {
+    if (pi < 0 || pi >= MAX_PRINTERS) return;
+    g_thumb_valid[pi] = true;
+    previewShowThumb(pi);
+    g_alt_active[pi]   = false;   // start the 5 s cycle with the thumbnail
+    g_alt_show_cam[pi] = false;
+}
+
+static void previewOnThumbFailed(int pi) {
+    if (pi < 0 || pi >= MAX_PRINTERS) return;
+    g_thumb_valid[pi] = false;
+    g_alt_active[pi]  = false;
+    if (g_preview_src[pi] != 2) {
+        g_ui.statusScreen(pi).clearThumbnail();
+        g_preview_src[pi] = 0;
+    }
+}
+
+static void previewAlternate(uint32_t now) {
+    int count = g_printer_count;
+    if (count < 0) count = 0;
+    if (count > MAX_PRINTERS) count = MAX_PRINTERS;
+    for (int i = 0; i < count; i++) {
+        PrintState st = g_last_state[i];
+        bool printLike = (st == PrintState::RUNNING || st == PrintState::PAUSE || st == PrintState::FINISH);
+
+        uint32_t crev = cameraRev(i);
+        bool haveCam = (crev > 0) && cameraHasFrame(i);
+        if (crev != g_cam_seen_rev[i]) {
+            g_cam_seen_rev[i] = crev;
+            // Live refresh while the camera still is the visible preview.
+            if (haveCam && printLike && g_preview_src[i] == 2) previewShowCamera(i);
+        }
+
+        bool wantAlt = printLike && haveCam && g_thumb_valid[i];
+        if (wantAlt) {
+            if (!g_alt_active[i]) {
+                g_alt_active[i]   = true;
+                g_alt_phase_ms[i] = now;
+                g_alt_show_cam[i] = false;
+                if (g_preview_src[i] != 1) previewShowThumb(i);
+            } else if ((uint32_t)(now - g_alt_phase_ms[i]) >= PREVIEW_ALT_MS) {
+                g_alt_phase_ms[i] = now;
+                g_alt_show_cam[i] = !g_alt_show_cam[i];
+                if (g_alt_show_cam[i]) previewShowCamera(i);
+                else                   previewShowThumb(i);
+            }
+        } else {
+            g_alt_active[i] = false;
+            if (printLike && haveCam) {
+                if (g_preview_src[i] != 2) previewShowCamera(i);  // no thumbnail: camera only
+            } else if (g_preview_src[i] == 2) {
+                if (g_thumb_valid[i]) {
+                    previewShowThumb(i);
+                } else {
+                    g_ui.statusScreen(i).clearThumbnail();
+                    g_preview_src[i] = 0;
+                }
+            }
+        }
+    }
 }
 
 void loop() {
@@ -726,11 +842,13 @@ void loop() {
     // data arrives faster than LVGL can process it.
     StatusUpdate su;
     if (g_status_queue && xQueueReceive(g_status_queue, &su, 0) == pdTRUE) {
+        if (su.idx >= 0 && su.idx < MAX_PRINTERS) g_last_state[su.idx] = su.status.state;
         g_ui.updateStatus(su.idx, su.status);
     }
 
     bool thumb_ready = false;
     int  thumb_pi    = -1;
+    int  thumb_fail  = -1;
     xSemaphoreTake(g_thumb_mutex, portMAX_DELAY);
     if (g_thumb_ready) {
         thumb_ready   = true;
@@ -738,13 +856,19 @@ void loop() {
         g_thumb_ready = false;
         g_thumb_ready_pi = -1;
     }
+    if (g_thumb_fail_pi >= 0) {
+        thumb_fail      = g_thumb_fail_pi;
+        g_thumb_fail_pi = -1;
+    }
     xSemaphoreGive(g_thumb_mutex);
 
     if (thumb_ready && thumb_pi >= 0) {
         log_i("Pushing thumb to screens printer=%d", thumb_pi);
-        g_ui.statusScreen(thumb_pi).setThumbnail(&g_thumb_dsc);
-        g_ui.overviewScreen().setThumbnail(thumb_pi, &g_thumb_dsc);
+        previewOnThumbReady(thumb_pi);
     }
+    if (thumb_fail >= 0) previewOnThumbFailed(thumb_fail);
+
+    previewAlternate((uint32_t)millis());
 
     lv_timer_handler();
     LV_UNLOCK();
