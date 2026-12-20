@@ -131,12 +131,13 @@ static void loadCredentials() {
         strncpy(g_printer_cfg[0].code,   DEFAULT_BAMBU_CODE,   sizeof(g_printer_cfg[0].code) - 1);
         g_printer_count = 1;
     }
+    g_web_printer_count = g_printer_count;
 }
 
 static void connectWifi() {
     log_i("Connecting to WiFi: %s", g_wifi_ssid);
     LV_LOCK(); g_ui.setConnecting(true); LV_UNLOCK();  // orange = connecting
-    WiFi.setHostname("BambuTagger-Console");
+    WiFi.setHostname(CONSOLE_HOSTNAME);
     WiFi.mode(WIFI_STA);
 
     // Pause LVGL rendering during WiFi.begin() to prevent PSRAM bus
@@ -158,8 +159,7 @@ static void connectWifi() {
 
     if (WiFi.status() == WL_CONNECTED) {
         log_i("WiFi connected: %s", WiFi.localIP().toString().c_str());
-        wifi_sta_server_start();  // web config UI reachable at device IP
-        register_dashboard_routes(_portal_server);
+        wifi_sta_server_start();  // web UI reachable at device IP
         LV_LOCK(); g_ui.setConnecting(false); LV_UNLOCK(); // green = WiFi up
     } else {
         log_w("WiFi connect timeout");
@@ -386,7 +386,6 @@ static void networkTask(void *param) {
             // WiFi connected but the initial connectWifi() timed out before
             // the association completed.  Start the web server now.
             wifi_sta_server_start();
-            register_dashboard_routes(_portal_server);
             LV_LOCK(); g_ui.setConnecting(false); LV_UNLOCK();
         }
 

@@ -10,6 +10,7 @@
 // -- Version info ----------------------------------------------
 #define APP_NAME    "BambuTagger-Console"
 #define APP_VERSION "1.3.2"
+#define CONSOLE_HOSTNAME "bambutagger-console"
 
 // ── WiFi ──────────────────────────────────────────────────────
 #define DEFAULT_WIFI_SSID     "YourWiFiSSID"
