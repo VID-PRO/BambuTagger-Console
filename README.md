@@ -1,24 +1,57 @@
-# <img alt="logo" src="Logo/bambutagger.png" height="36" />  BambuTagger-Console
+<p align="center">
+  <img src="Logo/klein.png" alt="BambuTagger" width="220">
+</p>
 
-Multi-printer touchscreen dashboard for Bambu Lab printers. Runs on the Sunton ESP32-8048S043 (ESP32-S3, 800×480 RGB display) with real-time MQTT status, print thumbnails, and a modern embedded web UI for configuration and live monitoring.
-
-[![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/G8M220JASY)
+<h1 align="center">BambuTagger-Console</h1>
 
 <p align="center">
-<img alt="BambuTagger" src="Pics/main.jpg" width="400">
+  <strong>Multi-printer touchscreen dashboard for Bambu Lab printers</strong><br>
+  ESP32-8048S043 · 800×480 display · live MQTT status · embedded React/Vite web UI
 </p>
+
+<p align="center">
+  <a href="https://www.bambutagger.de"><img alt="BambuTagger" src="https://img.shields.io/badge/BambuTagger-Project-00C64D?style=flat-square"></a>
+  <img alt="Platform" src="https://img.shields.io/badge/Platform-ESP32--S3-2D2D2D?style=flat-square">
+  <img alt="Framework" src="https://img.shields.io/badge/Framework-Arduino-2D2D2D?style=flat-square">
+  <img alt="Web UI" src="https://img.shields.io/badge/Web_UI-React_%2B_Vite-61DAFB?style=flat-square">
+  <a href="LICENSE"><img alt="License" src="https://img.shields.io/badge/License-AGPL--3.0-blue?style=flat-square"></a>
+  <a href="https://ko-fi.com/bambutagger"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-Support-FF5E5B?style=flat-square&logo=ko-fi&logoColor=white"></a>
+</p>
+
+<p align="center">
+  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-Console web UI overview with live printer cards, progress, temperatures and status rail" width="760"></a><br>
+  <sub><b>Web UI · Overview</b> — live printer cards with progress, temperatures and status rail (demo mode).</sub>
+</p>
+
+> [!NOTE]
+> Independent community project — not affiliated with or endorsed by Bambu Lab. Printer communication stays on your local network.
 
 ---
 
 ## Screenshots
 
-| Live overview & printer cards | Printer configuration |
-| --- | --- |
-| [![Console web UI overview with live printer cards, progress, temperatures and status rail](docs/screenshots/overview.png)](docs/screenshots/overview.png) | [![Printer configuration for up to four printers with IP, serial number and access code](docs/screenshots/printer.png)](docs/screenshots/printer.png) |
-| **Network & hotspot** | **Setup guide** |
-| [![Network settings with WiFi status, RSSI, hostname, hotspot info and credentials](docs/screenshots/network.png)](docs/screenshots/network.png) | [![Step-by-step setup guide for WiFi, printers and firmware updates](docs/screenshots/guide.png)](docs/screenshots/guide.png) |
-| **Firmware, OTA & diagnostics** | |
-| [![Firmware page with device info, memory usage, GitHub release check and OTA install](docs/screenshots/firmware.png)](docs/screenshots/firmware.png) | |
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/printer.png"><img src="docs/screenshots/printer.png" alt="Printer configuration for up to four printers with IP, serial number and access code" width="380"></a><br>
+      <sub><b>Printer configuration</b> — up to four printers with IP/hostname, serial number and access code</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/network.png"><img src="docs/screenshots/network.png" alt="Network settings with WiFi status, RSSI, hostname, hotspot info and credentials" width="380"></a><br>
+      <sub><b>Network &amp; hotspot</b> — WiFi status, signal, hostname, hotspot info and credentials</sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/guide.png"><img src="docs/screenshots/guide.png" alt="Step-by-step setup guide for WiFi, printers and firmware updates" width="380"></a><br>
+      <sub><b>Setup guide</b> — WiFi, printer and firmware setup with troubleshooting</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="docs/screenshots/firmware.png"><img src="docs/screenshots/firmware.png" alt="Firmware page with device info, memory usage, GitHub release check and OTA install" width="380"></a><br>
+      <sub><b>Firmware, OTA &amp; diagnostics</b> — device info, memory, GitHub release check, OTA install, reboot and reset</sub>
+    </td>
+  </tr>
+</table>
 
 Screenshots are taken from the built-in demo mode (`?demo=1`) of the embedded web UI.
 
@@ -34,11 +67,16 @@ Screenshots are taken from the built-in demo mode (`?demo=1`) of the embedded we
 | **Web UI** | Modern German UI (Overview, Printers, Network, Guide, Firmware) embedded as gzip assets; live printer cards, WiFi + up to 4 printers, demo mode, responsive |
 | **OTA updates** | One-click firmware update from GitHub Releases via web UI or touchscreen with on-screen progress |
 | **Persistent config** | All settings stored in ESP32 NVS, survives reboots, backward-compatible migration from single-printer format |
-| **Dark UI** | Clean dark theme with green Bambu-style accents, sidebar navigation, capacitive touch |
+| **Display UI** | SpoolBuddy-style dark interface with header bar, status strip and bottom navigation (Status / Printer / WiFi); capacitive touch |
 
 ---
 
 ## Hardware
+
+<p align="center">
+  <img src="Pics/main.jpg" alt="BambuTagger-Console with 800x480 touch display" width="420"><br>
+  <sub>BambuTagger-Console on the Sunton ESP32-8048S043 (800×480 touch display)</sub>
+</p>
 
 ### Bill of Materials
 
@@ -152,41 +190,11 @@ Legacy paths (`/config/wifi`, `/config/printers`, `/update`, `/save`) redirect t
 
 ---
 
-## UI Layout
+## Display UI
 
-### Overview (2+ printers)
+The 800×480 touchscreen uses the same dark SpoolBuddy-style layout as BambuTagger-SpoolBuddy: a 40 px header with the BambuTagger wordmark plus WiFi and MQTT icons, a live status strip, and a 48 px bottom tab bar for **Status**, **Printer** and **WiFi**. The content area shows live printer cards, the printer detail view with preview card and Pause/Stop controls, and the WiFi/printer settings screens.
 
-```
-┌──────────────────────────────────────────────────────┐
-│ ┌──────────────────┐ ┌──────────────────┐            │
-│ │ Printer 1        │ │ Printer 2        │            │
-│ │ [THUMB] JOB NAME │ │ [THUMB] JOB NAME │            │
-│ │        220°C     │ │        215°C     │            │
-│ │         55°C     │ │         50°C     │            │
-│ │         32°C     │ │         30°C     │            │
-│ │ ████████░░ 72%   │ │ ██████░░░░ 55%   │            │
-│ │         🔄 1h20m │ │        🔄 0h45m │            │
-│ └──────────────────┘ └──────────────────┘            │
-├──────────────────────────────────────────────────────┤
-│ [B] [📋] [⚙] [WiFi]              STATUS:  RUNNING   │
-└──────────────────────────────────────────────────────┘
-```
-
-### Detail (single printer / tap card)
-
-```
-┌─────────────────────────────────────────────────────────┐
-│ [BACK]  Printer 1                      [RUNNING]        │
-│ ┌────────┐   🌡 Nozzle   220°C / 220°C                  │
-│ │        │   🏠 Bed       55°C /  55°C                 │
-│ │ THUMB  │   🔄 Chamber   32°C                         │
-│ │        │                                         v    │
-│ └────────┘   📋 Layers   72 / 100                      │
-│              🔄 Remaining  0h 43m                      │
-│              ▶ Speed     100%                          │
-│ ████████████████░░░░░░░░░░░░░░░░░░  72%                 │
-└─────────────────────────────────────────────────────────┘
-```
+The embedded web UI mirrors the same data and is described under [Web Interface](#web-interface).
 
 ---
 
@@ -202,6 +210,7 @@ Legacy paths (`/config/wifi`, `/config/printers`, `/update`, `/save`) redirect t
 | Publish | `device/<SERIAL>/request` |
 | Thumbnail | FTPS (implicit TLS, port 990) at `/cache/` |
 
+> [!NOTE]
 > TLS certificate verification is skipped — Bambu uses a self-signed certificate. All communication stays on your local network.
 
 ---
@@ -256,7 +265,7 @@ BambuTagger-Console/
     │   ├── ftps_client.h/.cpp    # Thumbnail downloader (FTPS)
     │   └── bambu_tls_client.h/.cpp  # Low-level TLS helper
     └── ui/
-        ├── ui_manager.h/.cpp     # Sidebar + screen switcher
+        ├── ui_manager.h/.cpp     # SpoolBuddy-style shell + bottom navigation
         ├── web_dashboard.h       # Shared WebPrinterStatus struct/globals
         ├── web_assets.h/.cpp     # Generated embedded gzip assets + webAssetFind()
         ├── screen_overview.h/.cpp    # Printer grid overview
@@ -288,6 +297,14 @@ BambuTagger-Console/
 
 ---
 
-## License
+## License & Disclaimer
 
-MIT — free to use, modify, and share.
+This project is licensed under the **GNU Affero General Public License v3.0 (AGPL-3.0)** — see [LICENSE](LICENSE).
+
+Independent community project — not affiliated with or endorsed by Bambu Lab. Bambu Lab and associated marks are trademarks of their respective owners. Use at your own risk; no warranty is provided.
+
+---
+
+<p align="center">
+  <sub>Built with ♥ for the 3D-printing community · <a href="https://www.bambutagger.de">bambutagger.de</a> · <a href="https://ko-fi.com/bambutagger">Support on Ko-fi</a></sub>
+</p>
