@@ -1,6 +1,6 @@
 # <img alt="logo" src="Logo/bambutagger.png" height="36" />  BambuTagger-Console
 
-Multi-printer touchscreen dashboard for Bambu Lab printers. Runs on the Sunton ESP32-8048S043 (ESP32-S3, 800×480 RGB display) with real-time MQTT status, print thumbnails, and a web-based configuration portal.
+Multi-printer touchscreen dashboard for Bambu Lab printers. Runs on the Sunton ESP32-8048S043 (ESP32-S3, 800×480 RGB display) with real-time MQTT status, print thumbnails, and a modern embedded web UI for configuration and live monitoring.
 
 [![ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/G8M220JASY)
 
@@ -17,8 +17,8 @@ Multi-printer touchscreen dashboard for Bambu Lab printers. Runs on the Sunton E
 | **Multi-printer** | Up to 4 printers on one screen; grid overview + full-screen detail per printer |
 | **Live MQTT** | Connects directly to each printer on LAN (no cloud); nozzle / bed / chamber temps, progress, layers, remaining time, speed |
 | **Thumbnails** | Downloads print thumbnail via FTPS and displays it on both grid cards and detail views |
-| **Web portal** | Full printer and WiFi configuration via browser at the device IP; supports multiple printers |
-| **OTA updates** | One-click firmware update from GitHub Releases with on-screen progress |
+| **Web UI** | Modern German UI (Overview, Printers, Network, Guide, Firmware) embedded as gzip assets; live printer cards, WiFi + up to 4 printers, demo mode, responsive |
+| **OTA updates** | One-click firmware update from GitHub Releases via web UI or touchscreen with on-screen progress |
 | **Persistent config** | All settings stored in ESP32 NVS, survives reboots, backward-compatible migration from single-printer format |
 | **Dark UI** | Clean dark theme with green Bambu-style accents, sidebar navigation, capacitive touch |
 
@@ -72,6 +72,20 @@ pio run -e esp32-8048s043 -t upload
 pio device monitor -b 115200
 ```
 
+#### Rebuilding the embedded web UI
+
+The built web assets (`src/ui/web_assets.cpp` / `.h`) are committed, so PlatformIO and the GitHub workflow build the firmware without Node.js. Only rebuild them after changing files under `web/`:
+
+```bash
+cd web
+npm install
+npm run build
+cd ..
+python scripts/embed_web.py
+```
+
+`web/node_modules/` and `web/dist/` are ignored by git. The script embeds all files from `web/dist` as gzip-compressed assets and updates `WEB_BUILD_ID`.
+
 ### Board Settings (platformio.ini)
 
 | Setting | Value |
@@ -79,21 +93,48 @@ pio device monitor -b 115200
 | Board | `esp32-s3-devkitc-1` |
 | Flash Size | 16 MB |
 | PSRAM | OPI (Octal) |
-| Partition Scheme | Default 16MB with spiffs |
+| Partition Scheme | `huge_app_ota.csv` (16 MB flash, 2 × 2 MB OTA slots) |
 
 ---
 
 ## Web Interface
 
-Open a browser to the device IP (shown on the sidebar after WiFi connects). In AP mode the IP is `192.168.4.1`.
+Open a browser at `http://bambutagger-console.local` (mDNS) or the device IP shown in the sidebar / serial log. In setup mode without saved WiFi credentials the Console opens the open hotspot **BambuTagger-Console** and serves the same web UI at `http://192.168.4.1`.
+
+The UI is in German and adapts to desktop and mobile:
 
 | Page | Description |
 |------|-------------|
-| **Config** | Printer configuration: number of printers (1–4), IP, serial number, access code per printer |
-| **WiFi** | WiFi SSID and password |
-| **Debug** | Raw HTML endpoint for troubleshooting |
+| **Übersicht** | Live dashboard with console status, WLAN, stats and one printer card per configured printer (progress, remaining time, temperatures, layer, speed, thumbnail) |
+| **Drucker** | Configure 1–4 printers: IP/hostname, serial number and access code. Codes are stored on the device only and never returned in plain text |
+| **Netzwerk** | Current WLAN/hotspot status and changing the 2.4 GHz WiFi credentials (save & reboot) |
+| **Anleitung** | Step-by-step setup, connection data and troubleshooting |
+| **Firmware** | System info, memory usage, GitHub release check, one-click OTA update, reboot and factory reset |
 
-The web portal saves to NVS and reboots the device. After reboot the browser auto-redirects to the config page.
+### Demo mode & remote connection
+
+- Open `http://<device>/…?demo=1` (or open the built `index.html` without a device) to run the UI with simulated printers and settings.
+- In demo mode, **Mit Gerät verbinden** connects the browser to a real Console in the same network (the firmware enables CORS on `/api/*`, including `OPTIONS` preflight).
+- The sticky **Console-Status** rail shows connection path, WLAN/hotspot, configured printers, per-printer state, address, hostname, firmware and uptime.
+
+### HTTP API
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/meta` | Device metadata (probe for live/demo detection, also used by remote connect) |
+| `GET` | `/api/status` | `meta`, `network`, live `printers[]` (same data as display) and `ota` state |
+| `GET` | `/api/config` | Saved WiFi (SSID, `passSet`, hostname), printer count and printer entries (`accessCodeSet`) |
+| `PUT` | `/api/config/wifi` | Save SSID and optional password (`{"ssid":"…","pass":"…"}`) → `{rebootRequired, config}` |
+| `PUT` | `/api/config/printers` | Save 1–4 printers (`{"count":N,"printers":[{ip,serial,accessCode?}]}`) → `{rebootRequired, config}` |
+| `GET` | `/api/thumb?idx=0&t=GEN` | Current print thumbnail PNG (from PSRAM) |
+| `GET` | `/api/release` | Check latest GitHub release (`{"tag":"v…","update":true|false}`) |
+| `POST` | `/api/update/github` | Download and flash latest GitHub release, then reboot |
+| `POST` | `/api/system/reboot` | Reboot the Console |
+| `POST` | `/api/system/reset` | Factory reset (`{"confirm":"RESET"}`): clears NVS, boots into hotspot mode |
+
+All JSON API responses include `Cache-Control: no-store` and CORS headers. Static assets are embedded gzip files served with `Content-Encoding: gzip`; the index is served with `Cache-Control: no-cache`. Saving WiFi/printer settings stores values in NVS and reboots automatically shortly after the response, so the browser can show the confirmation first. The firmware reads from `bambutagger-console` as hostname.
+
+Legacy paths (`/config/wifi`, `/config/printers`, `/update`, `/save`) redirect to the matching hash route (`/#/network`, `/#/printer`, `/#/firmware`). Unknown paths on the captive hotspot redirect to `http://192.168.4.1/`.
 
 ---
 
@@ -161,16 +202,20 @@ The web portal saves to NVS and reboots the device. After reboot the browser aut
 | Printer Serial | (empty, uses `DEFAULT_BAMBU_SERIAL` in config.h) |
 | Access Code | (empty, uses `DEFAULT_BAMBU_CODE` in config.h) |
 | Max Printers | 4 |
+| Hostname | `bambutagger-console` (mDNS: `http://bambutagger-console.local`) |
+| Setup Hotspot | `BambuTagger-Console` (open, no password, `http://192.168.4.1`) |
 | MQTT TLS | Yes (port 8883, no cert verify) |
 
 ---
 
 ## OTA Updates
 
-- **Trigger**: Web portal save/update causes a reboot; after boot the browser auto-redirects
-- **Overlay**: Full-screen progress with status text and progress bar during flashing
-- **Endpoint**: Standard Arduino OTA via web upload
-- Device auto-reboots after successful flash
+- **Trigger**: Firmware page in the web UI (or Einstellungen → Firmware-Upgrade on the touchscreen) checks GitHub Releases and installs the latest `BambuTagger-Console.ino.bin`
+- **Overlay**: Full-screen progress with status text and progress bar during download/flash
+- **Endpoint**: `POST /api/update/github` (web UI) or `ota_update.cpp` task (touchscreen)
+- **Artifact**: GitHub release asset `BambuTagger-Console.ino.bin` written to the inactive OTA partition
+- Device auto-reboots after successful flash; WiFi and printer settings in NVS remain intact
+- Saving WiFi/printer settings via `PUT /api/config/*` also reboots the Console shortly after the response is sent
 
 ---
 
@@ -181,9 +226,15 @@ BambuTagger-Console/
 ├── platformio.ini                # Build config
 ├── include/
 │   └── lv_conf.h                 # LVGL 8.3 configuration
+├── scripts/
+│   └── embed_web.py              # Embeds web/dist as gzip assets → src/ui/web_assets.*
+├── web/                          # React + Vite web UI sources
+│   ├── src/                      # App shell, pages, store/backends, demo mock, styles
+│   └── dist/                     # Build output (ignored by git)
 └── src/
-    ├── config.h                  # Default credentials + constants
+    ├── config.h                  # Default credentials + constants + hostname
     ├── main.cpp                  # Entry point, FreeRTOS tasks (Core 0/1)
+    ├── wifi_portal.h             # HTTP server + JSON API + asset serving + AP portal
     ├── display/
     │   └── display_driver.h      # LovyanGFX + LVGL bridge
     ├── bambu/
@@ -192,6 +243,8 @@ BambuTagger-Console/
     │   └── bambu_tls_client.h/.cpp  # Low-level TLS helper
     └── ui/
         ├── ui_manager.h/.cpp     # Sidebar + screen switcher
+        ├── web_dashboard.h       # Shared WebPrinterStatus struct/globals
+        ├── web_assets.h/.cpp     # Generated embedded gzip assets + webAssetFind()
         ├── screen_overview.h/.cpp    # Printer grid overview
         ├── screen_status.h/.cpp      # Printer detail screen
         ├── screen_config_wifi.h/.cpp # WiFi config
