@@ -14,14 +14,12 @@ export default defineConfig({
     assetsInlineLimit: 0,
     rollupOptions: {
       output: {
-        entryFileNames: 'assets/app.js',
-        chunkFileNames: 'assets/[name].js',
-        assetFileNames: (info) => {
-          const name = info.names?.[0] ?? info.name ?? '';
-          if (name.endsWith('.css')) return 'assets/app.css';
-          if (/\.(woff2?|ttf|otf)$/i.test(name)) return 'assets/fonts/[name][extname]';
-          return 'assets/[name][extname]';
-        },
+        // Content-hashed file names: the embedded index.html is served with
+        // no-cache, so after a firmware update the browser fetches the new
+        // bundle immediately instead of reusing a cached app.js for an hour.
+        entryFileNames: 'assets/app.[hash].js',
+        chunkFileNames: 'assets/[name].[hash].js',
+        assetFileNames: 'assets/[name].[hash][extname]',
       },
     },
   },
