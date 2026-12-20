@@ -1,6 +1,6 @@
 #pragma once
 /**
- * screen_config_wifi.h  —  WiFi Configuration Screen
+ * screen_config_wifi.h — SpoolBuddy-style WiFi configuration screen
  *
  * Lets the user set WiFi SSID and password via on-screen keyboard.
  * Values are persisted in NVS (Preferences).
@@ -41,17 +41,17 @@ private:
     static void _cal_event_cb(lv_event_t *e);
     static void _upgrade_event_cb(lv_event_t *e);
 
-    lv_obj_t *_makeField(lv_obj_t *parent, lv_obj_t *prev_ta,
-                         const char *label_text, int y,
+    lv_obj_t *_makeField(lv_obj_t *parent, const char *label_text,
                          bool password = false);
 
-    lv_obj_t        *_root        = nullptr;
-    lv_obj_t        *_ta_ssid     = nullptr;
-    lv_obj_t        *_ta_pass     = nullptr;
-    lv_obj_t        *_kb          = nullptr;
-    lv_obj_t        *_lbl_status  = nullptr;
+    lv_obj_t        *_root         = nullptr;
+    lv_obj_t        *_scroll       = nullptr;
+    lv_obj_t        *_ta_ssid      = nullptr;
+    lv_obj_t        *_ta_pass      = nullptr;
+    lv_obj_t        *_kb           = nullptr;
+    lv_obj_t        *_lbl_status   = nullptr;
     lv_obj_t        *_lbl_progress = nullptr;
-    lv_obj_t        *_btn_upgrade = nullptr;
+    lv_obj_t        *_btn_upgrade  = nullptr;
     SaveCallback     _save_cb;
     std::function<void()> _cal_cb;
     std::function<void()> _upgrade_cb;

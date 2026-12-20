@@ -1,158 +1,229 @@
 #include "ui_manager.h"
-#include "config.h"
-#include "logo_icon.h"
+#include "ui_theme.h"
+#include "logo_wordmark.h"
 #include <string.h>
-#include <esp_log.h>
-#include <esp_heap_caps.h>
-
-static const char *TAG = "ui_mgr";
-
-// Convert v8 interleaved RGB565A8 ({R_low,R_high,A} per pixel) to v9 planar layout
-static lv_img_dsc_t *_planar_rgb565a8(const lv_img_dsc_t *src) {
-    uint32_t n = (uint32_t)src->header.w * src->header.h;
-    uint8_t *planar = (uint8_t *)heap_caps_malloc(n * 3, MALLOC_CAP_SPIRAM);
-    if (!planar) { ESP_LOGE(TAG, "OOM for planar conversion"); return NULL; }
-    const uint8_t *v8 = src->data;
-    for (uint32_t i = 0; i < n; i++) {
-        planar[i * 2]         = v8[i * 3];     // R_low
-        planar[i * 2 + 1]     = v8[i * 3 + 1]; // R_high
-        planar[n * 2 + i]     = v8[i * 3 + 2]; // Alpha
-    }
-    lv_img_dsc_t *dsc = (lv_img_dsc_t *)heap_caps_malloc(sizeof(lv_img_dsc_t), MALLOC_CAP_SPIRAM);
-    if (!dsc) { heap_caps_free(planar); return NULL; }
-    memcpy(dsc, src, sizeof(lv_img_dsc_t));
-    dsc->data = planar;
-    return dsc;
-}
-
-#define COL_SIDEBAR     lv_color_hex(0x0F3460)
-#define COL_BTN_ACTIVE  lv_color_hex(0x1DB954)
-#define COL_BTN_IDLE    lv_color_hex(0x0F3460)
-#define COL_ICON        lv_color_hex(0xEAEAEA)
 
 // ─────────────────────────────────────────────────────────────
 void UIManager::init() {
     lv_display_t *disp = lv_display_get_default();
     lv_theme_t *theme = lv_theme_default_init(
         disp,
-        lv_color_hex(0x1DB954),
-        lv_color_hex(0x3498DB),
+        UI_COLOR_ACCENT,
+        UI_COLOR_ACCENT_DARK,
         true,
-        &lv_font_montserrat_18);
+        &lv_font_montserrat_16);
     lv_display_set_theme(disp, theme);
 
     lv_obj_t *scr = lv_scr_act();
-    lv_obj_set_style_bg_color(scr, lv_color_hex(0x1A1A2E), 0);
+    lv_obj_set_style_bg_color(scr, UI_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    // ── Sidebar ───────────────────────────────────────────────
-    _sidebar = lv_obj_create(scr);
-    lv_obj_set_size(_sidebar, SIDEBAR_W, LCD_HEIGHT);
-    lv_obj_align(_sidebar, LV_ALIGN_TOP_LEFT, 0, 0);
-    lv_obj_set_style_bg_color(_sidebar, COL_SIDEBAR, 0);
-    lv_obj_set_style_bg_opa(_sidebar, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(_sidebar, 0, 0);
-    lv_obj_set_style_pad_all(_sidebar, 0, 0);
-    lv_obj_set_style_radius(_sidebar, 0, 0);
-    lv_obj_clear_flag(_sidebar, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_clear_flag(_sidebar, LV_OBJ_FLAG_CLICKABLE);
+    // ── Header bar (40 px) ────────────────────────────────────
+    _header = lv_obj_create(scr);
+    lv_obj_set_size(_header, LCD_WIDTH, UI_HEADER_H);
+    lv_obj_set_pos(_header, 0, 0);
+    lv_obj_set_style_bg_color(_header, UI_COLOR_BAR, 0);
+    lv_obj_set_style_bg_opa(_header, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(_header, 0, 0);
+    lv_obj_set_style_radius(_header, 0, 0);
+    lv_obj_set_style_pad_all(_header, 0, 0);
+    lv_obj_set_style_shadow_width(_header, 0, 0);
+    lv_obj_clear_flag(_header, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(_header, LV_OBJ_FLAG_CLICKABLE);
 
-    // ── App logo / title strip ────────────────────────────────
-    lv_obj_t *logo = lv_obj_create(_sidebar);
-    lv_obj_set_size(logo, SIDEBAR_W, 60);
-    lv_obj_align(logo, LV_ALIGN_TOP_MID, 0, 0);
-    lv_obj_set_style_bg_color(logo, lv_color_hex(0x0A2647), 0);
-    lv_obj_set_style_bg_opa(logo, LV_OPA_COVER, 0);
-    lv_obj_set_style_border_width(logo, 0, 0);
-    lv_obj_set_style_pad_all(logo, 0, 0);
-    lv_obj_clear_flag(logo, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_t *logo = lv_img_create(_header);
+    lv_img_set_src(logo, &logo_wordmark);
+    lv_obj_set_pos(logo, 8, 8);
 
-    static lv_img_dsc_t *logo_planar = NULL;
-    if (!logo_planar) logo_planar = _planar_rgb565a8(&logo_icon);
-    lv_obj_t *img_logo = lv_img_create(logo);
-    lv_img_set_src(img_logo, logo_planar ? logo_planar : &logo_icon);
-    lv_obj_center(img_logo);
+    lv_obj_t *title = lv_label_create(_header);
+    lv_label_set_text(title, "BambuTagger Console");
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(title, UI_COLOR_TEXT, 0);
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(title, 130, 10);
+    lv_obj_set_size(title, 548, 20);
 
-    // ── Helper to build sidebar icon button ───────────────────
-    auto makeSideBtn = [&](lv_obj_t *&btn_out, const char *icon, int y_off) {
-        btn_out = lv_btn_create(_sidebar);
-        lv_obj_set_size(btn_out, SIDEBAR_W - 8, 72);
-        lv_obj_align(btn_out, LV_ALIGN_TOP_MID, 0, 68 + y_off);
-        lv_obj_set_style_bg_color(btn_out, COL_BTN_IDLE, 0);
-        lv_obj_set_style_bg_opa(btn_out, LV_OPA_COVER, 0);
-        lv_obj_set_style_radius(btn_out, 8, 0);
-        lv_obj_set_style_border_width(btn_out, 0, 0);
-        lv_obj_set_style_shadow_width(btn_out, 0, 0);
-        lv_obj_clear_flag(btn_out, LV_OBJ_FLAG_SCROLLABLE);
-        lv_obj_clear_flag(btn_out, LV_OBJ_FLAG_CLICK_FOCUSABLE);
-        lv_obj_add_event_cb(btn_out, _sidebar_btn_cb, LV_EVENT_CLICKED, this);
+    _ic_wifi = lv_label_create(_header);
+    lv_label_set_text(_ic_wifi, LV_SYMBOL_WIFI);
+    lv_obj_set_style_text_font(_ic_wifi, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(_ic_wifi, UI_COLOR_AMBER, 0);
+    lv_obj_set_style_text_align(_ic_wifi, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(_ic_wifi, 724, 8);
+    lv_obj_set_size(_ic_wifi, 28, 24);
 
-        lv_obj_t *ic = lv_label_create(btn_out);
-        lv_label_set_text(ic, icon);
-        lv_obj_set_style_text_font(ic, &lv_font_montserrat_28, 0);
-        lv_obj_set_style_text_color(ic, COL_ICON, 0);
-        lv_obj_align(ic, LV_ALIGN_CENTER, 0, -10);
+    _ic_mqtt = lv_label_create(_header);
+    lv_label_set_text(_ic_mqtt, LV_SYMBOL_EYE_CLOSE);
+    lv_obj_set_style_text_font(_ic_mqtt, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(_ic_mqtt, UI_COLOR_DIM, 0);
+    lv_obj_set_style_text_align(_ic_mqtt, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(_ic_mqtt, 762, 8);
+    lv_obj_set_size(_ic_mqtt, 28, 24);
+
+    // ── Content slot (348 px) ─────────────────────────────────
+    _content = lv_obj_create(scr);
+    lv_obj_set_size(_content, UI_CONTENT_W, UI_CONTENT_H);
+    lv_obj_set_pos(_content, 0, UI_CONTENT_Y);
+    lv_obj_set_style_bg_color(_content, UI_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(_content, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(_content, 0, 0);
+    lv_obj_set_style_pad_all(_content, 0, 0);
+    lv_obj_clear_flag(_content, LV_OBJ_FLAG_SCROLLABLE);
+
+    // ── Status strip (26 px) ──────────────────────────────────
+    _status_bar = lv_obj_create(scr);
+    lv_obj_set_size(_status_bar, LCD_WIDTH, UI_STATUS_H);
+    lv_obj_set_pos(_status_bar, 0, UI_STATUS_Y);
+    lv_obj_set_style_bg_color(_status_bar, UI_COLOR_BAR, 0);
+    lv_obj_set_style_bg_opa(_status_bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(_status_bar, UI_COLOR_BORDER, 0);
+    lv_obj_set_style_border_width(_status_bar, 1, 0);
+    lv_obj_set_style_border_opa(_status_bar, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(_status_bar, 0, 0);
+    lv_obj_set_style_pad_all(_status_bar, 0, 0);
+    lv_obj_clear_flag(_status_bar, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(_status_bar, LV_OBJ_FLAG_CLICKABLE);
+
+    _status_led = lv_obj_create(_status_bar);
+    lv_obj_set_size(_status_led, 8, 8);
+    lv_obj_set_style_radius(_status_led, 4, 0);
+    lv_obj_set_style_bg_color(_status_led, UI_COLOR_AMBER, 0);
+    lv_obj_set_style_bg_opa(_status_led, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(_status_led, 0, 0);
+    lv_obj_set_style_pad_all(_status_led, 0, 0);
+    lv_obj_clear_flag(_status_led, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(_status_led, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(_status_led, LV_ALIGN_LEFT_MID, 10, 0);
+
+    _lbl_status = lv_label_create(_status_bar);
+    lv_label_set_text(_lbl_status, "System Ready");
+    lv_obj_set_style_text_font(_lbl_status, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(_lbl_status, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_text_align(_lbl_status, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_style_pad_left(_lbl_status, 26, 0);
+    lv_obj_set_style_pad_right(_lbl_status, 26, 0);
+    lv_label_set_long_mode(_lbl_status, LV_LABEL_LONG_SCROLL_CIRCULAR);
+    lv_obj_set_size(_lbl_status, LCD_WIDTH, UI_STATUS_H - 2);
+    lv_obj_set_pos(_lbl_status, 0, 0);
+
+    // ── Bottom navigation (48 px) ─────────────────────────────
+    lv_obj_t *nav = lv_obj_create(scr);
+    lv_obj_set_size(nav, LCD_WIDTH, UI_NAV_H);
+    lv_obj_set_pos(nav, 0, UI_NAV_Y);
+    lv_obj_set_style_bg_color(nav, UI_COLOR_BAR, 0);
+    lv_obj_set_style_bg_opa(nav, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(nav, 0, 0);
+    lv_obj_set_style_radius(nav, 0, 0);
+    lv_obj_set_style_pad_all(nav, 0, 0);
+    lv_obj_clear_flag(nav, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_flex_flow(nav, LV_FLEX_FLOW_ROW);
+
+    const char *nav_symbols[3] = {
+        LV_SYMBOL_HOME, LV_SYMBOL_SETTINGS, LV_SYMBOL_WIFI
     };
+    const char *nav_text[3] = { "Status", "Printer", "WiFi" };
 
-    makeSideBtn(_btn_status,  LV_SYMBOL_LIST,     0);
-    makeSideBtn(_btn_printer, LV_SYMBOL_SETTINGS, 216);
-    makeSideBtn(_btn_wifi,    LV_SYMBOL_WIFI,     280);
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *btn = lv_btn_create(nav);
+        lv_obj_set_height(btn, UI_NAV_H);
+        lv_obj_set_flex_grow(btn, 1);
+        lv_obj_set_style_bg_color(btn, UI_COLOR_BAR, 0);
+        lv_obj_set_style_bg_opa(btn, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(btn, 0, 0);
+        lv_obj_set_style_radius(btn, 0, 0);
+        lv_obj_set_style_shadow_width(btn, 0, 0);
+        lv_obj_set_style_pad_all(btn, 0, 0);
+        lv_obj_clear_flag(btn, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_set_flex_flow(btn, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(btn, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_row(btn, 1, 0);
+        lv_obj_add_event_cb(btn, _nav_btn_cb, LV_EVENT_CLICKED, this);
 
-    // ── Tooltip labels under icons ────────────────────────────
-    auto makeTooltip = [&](lv_obj_t *btn, const char *txt) {
-        lv_obj_t *t = lv_label_create(btn);
-        lv_label_set_text(t, txt);
-        lv_obj_set_style_text_font(t, &lv_font_montserrat_16, 0);
-        lv_obj_set_style_text_color(t, lv_color_hex(0x8899AA), 0);
-        lv_obj_align(t, LV_ALIGN_BOTTOM_MID, 0, -4);
-    };
-    makeTooltip(_btn_status,  "Status");
-    makeTooltip(_btn_printer, "Printer");
-    makeTooltip(_btn_wifi,    "WiFi");
+        lv_obj_t *ic = lv_label_create(btn);
+        lv_label_set_text(ic, nav_symbols[i]);
+        lv_obj_set_style_text_font(ic, &lv_font_montserrat_24, 0);
+        lv_obj_set_style_text_color(ic, UI_COLOR_DIM, 0);
 
-    // ── MQTT dot ──────────────────────────────────────────────
-    _lbl_mqtt_dot = lv_label_create(_sidebar);
-    lv_label_set_text(_lbl_mqtt_dot, LV_SYMBOL_EYE_CLOSE);
-    lv_obj_set_style_text_font(_lbl_mqtt_dot, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(_lbl_mqtt_dot, lv_color_hex(0xE74C3C), 0);
-    lv_obj_set_style_bg_opa(_lbl_mqtt_dot, LV_OPA_TRANSP, 0);
-    lv_obj_align(_lbl_mqtt_dot, LV_ALIGN_BOTTOM_MID, 0, -40);
+        lv_obj_t *lbl = lv_label_create(btn);
+        lv_label_set_text(lbl, nav_text[i]);
+        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_12, 0);
+        lv_obj_set_style_text_color(lbl, UI_COLOR_DIM, 0);
+        lv_obj_set_style_text_align(lbl, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_width(lbl, lv_pct(100));
 
-    // ── WiFi dot ──────────────────────────────────────────────
-    _lbl_conn_dot = lv_label_create(_sidebar);
-    lv_label_set_text(_lbl_conn_dot, LV_SYMBOL_WIFI);
-    lv_obj_set_style_text_font(_lbl_conn_dot, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(_lbl_conn_dot, lv_color_hex(0xE74C3C), 0);
-    lv_obj_set_style_bg_opa(_lbl_conn_dot, LV_OPA_TRANSP, 0);
-    lv_obj_align(_lbl_conn_dot, LV_ALIGN_BOTTOM_MID, 0, -10);
-
-    // ── Create screens ────────────────────────────────────────
-    _screen_overview.create(scr);
-    for (int i = 0; i < MAX_PRINTERS; i++) {
-        _screen_status[i].create(scr);
+        _nav_btns[i] = btn;
+        _nav_icons[i] = ic;
+        _nav_labels[i] = lbl;
     }
-    _screen_config_printer.create(scr);
-    _screen_config_wifi.create(scr);
 
-    // ── Wire overview card tap → show printer detail ─────────
+    // ── Create screens inside the content slot ────────────────
+    _screen_overview.create(_content);
+    for (int i = 0; i < MAX_PRINTERS; i++) {
+        _screen_status[i].create(_content);
+    }
+    _screen_config_printer.create(_content);
+    _screen_config_wifi.create(_content);
+
     _screen_overview.onPrinterTap([this](int idx) {
         showPrinter(idx);
     });
 
-    // ── Wire each status screen back button ──────────────────
     for (int i = 0; i < MAX_PRINTERS; i++) {
         _screen_status[i].onBack([this]() {
             showOverview();
         });
     }
 
+    _refreshStatusBar();
     showOverview();
+}
+
+// ─────────────────────────────────────────────────────────────
+void UIManager::_applyNav(int tab) {
+    for (int i = 0; i < 3; i++) {
+        bool act = (i == tab);
+        lv_color_t c = act ? UI_COLOR_ACCENT : UI_COLOR_DIM;
+        lv_obj_set_style_bg_color(_nav_btns[i], act ? UI_COLOR_BG : UI_COLOR_BAR, 0);
+        lv_obj_set_style_text_color(_nav_icons[i], c, 0);
+        lv_obj_set_style_text_color(_nav_labels[i], c, 0);
+    }
+}
+
+// ─────────────────────────────────────────────────────────────
+void UIManager::_refreshStatusBar() {
+    if (!_lbl_status || !_status_led || !_ic_wifi || !_ic_mqtt) return;
+
+    lv_color_t status_color;
+    lv_color_t led_color;
+    const char *text;
+
+    if (!_wifi_ok) {
+        status_color = UI_COLOR_AMBER;
+        led_color    = UI_COLOR_AMBER;
+        text         = "Connecting to WiFi...";
+    } else if (!_mqtt_ok) {
+        status_color = UI_COLOR_AMBER;
+        led_color    = UI_COLOR_AMBER;
+        text         = "Waiting for printer...";
+    } else {
+        status_color = UI_COLOR_ACCENT;
+        led_color    = UI_COLOR_ACCENT_DARK;
+        text         = "System Ready";
+    }
+
+    lv_label_set_text(_lbl_status, text);
+    lv_obj_set_style_text_color(_lbl_status, status_color, 0);
+    lv_obj_set_style_bg_color(_status_led, led_color, 0);
+
+    lv_obj_set_style_text_color(_ic_wifi, _wifi_ok ? UI_COLOR_ACCENT : UI_COLOR_AMBER, 0);
+    lv_obj_set_style_text_color(_ic_mqtt, _mqtt_ok ? UI_COLOR_ACCENT : UI_COLOR_DIM, 0);
+    lv_label_set_text(_ic_mqtt, _mqtt_ok ? LV_SYMBOL_EYE_OPEN : LV_SYMBOL_EYE_CLOSE);
 }
 
 // ─────────────────────────────────────────────────────────────
 void UIManager::showScreen(ActiveScreen s) {
     _active = s;
 
-    // Hide all screens
     lv_obj_add_flag(_screen_overview.root(), LV_OBJ_FLAG_HIDDEN);
     for (int i = 0; i < MAX_PRINTERS; i++) {
         lv_obj_add_flag(_screen_status[i].root(), LV_OBJ_FLAG_HIDDEN);
@@ -160,16 +231,11 @@ void UIManager::showScreen(ActiveScreen s) {
     lv_obj_add_flag(_screen_config_printer.root(), LV_OBJ_FLAG_HIDDEN);
     lv_obj_add_flag(_screen_config_wifi.root(), LV_OBJ_FLAG_HIDDEN);
 
-    // Reset button styles
-    lv_obj_set_style_bg_color(_btn_status,  COL_BTN_IDLE, 0);
-    lv_obj_set_style_bg_color(_btn_wifi,    COL_BTN_IDLE, 0);
-    lv_obj_set_style_bg_color(_btn_printer, COL_BTN_IDLE, 0);
-
     switch (s) {
         case ActiveScreen::OVERVIEW:
             _screen_overview.setNumPrinters(_num_printers);
             lv_obj_clear_flag(_screen_overview.root(), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_style_bg_color(_btn_status, COL_BTN_ACTIVE, 0);
+            _applyNav(0);
             break;
 
         case ActiveScreen::PRINTER_0:
@@ -182,18 +248,18 @@ void UIManager::showScreen(ActiveScreen s) {
                 _screen_status[pi].setShowBack(_num_printers > 1);
                 lv_obj_clear_flag(_screen_status[pi].root(), LV_OBJ_FLAG_HIDDEN);
             }
-            lv_obj_set_style_bg_color(_btn_status, COL_BTN_ACTIVE, 0);
+            _applyNav(0);
             break;
         }
 
         case ActiveScreen::CONFIG_WIFI:
             lv_obj_clear_flag(_screen_config_wifi.root(), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_style_bg_color(_btn_wifi, COL_BTN_ACTIVE, 0);
+            _applyNav(2);
             break;
 
         case ActiveScreen::CONFIG_PRINTER:
             lv_obj_clear_flag(_screen_config_printer.root(), LV_OBJ_FLAG_HIDDEN);
-            lv_obj_set_style_bg_color(_btn_printer, COL_BTN_ACTIVE, 0);
+            _applyNav(1);
             break;
     }
 }
@@ -236,32 +302,25 @@ void UIManager::setThumbnail(int idx, const lv_img_dsc_t *dsc) {
 
 // ─────────────────────────────────────────────────────────────
 void UIManager::setConnecting(bool connecting) {
-    lv_obj_set_style_text_color(
-        _lbl_conn_dot,
-        connecting ? lv_color_hex(0xF5A623) : lv_color_hex(0x1DB954),
-        0);
+    _wifi_ok = !connecting;
+    _refreshStatusBar();
 }
 
 void UIManager::setMqttConnected(bool connected) {
-    lv_obj_set_style_text_color(
-        _lbl_mqtt_dot,
-        connected ? lv_color_hex(0x1DB954) : lv_color_hex(0xE74C3C),
-        0);
-    lv_label_set_text(
-        _lbl_mqtt_dot,
-        connected ? LV_SYMBOL_EYE_OPEN : LV_SYMBOL_EYE_CLOSE);
+    _mqtt_ok = connected;
+    _refreshStatusBar();
 }
 
-// ── Sidebar button click ──────────────────────────────────────
-void UIManager::_sidebar_btn_cb(lv_event_t *e) {
+// ── Bottom nav button click ───────────────────────────────────
+void UIManager::_nav_btn_cb(lv_event_t *e) {
     auto *self = (UIManager *)lv_event_get_user_data(e);
     lv_obj_t *btn = lv_event_get_target_obj(e);
 
-    if (btn == self->_btn_status) {
+    if (btn == self->_nav_btns[0]) {
         self->showOverview();
-    } else if (btn == self->_btn_wifi) {
-        self->showScreen(ActiveScreen::CONFIG_WIFI);
-    } else if (btn == self->_btn_printer) {
+    } else if (btn == self->_nav_btns[1]) {
         self->showScreen(ActiveScreen::CONFIG_PRINTER);
+    } else if (btn == self->_nav_btns[2]) {
+        self->showScreen(ActiveScreen::CONFIG_WIFI);
     }
 }

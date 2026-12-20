@@ -33,6 +33,8 @@
 #include "bambu/bambu_tls_client.h"
 #include "bambu/ftps_client.h"
 #include "ui/ui_manager.h"
+#include "ui/ui_theme.h"
+#include "ui/logo_wordmark.h"
 #include "ui/web_dashboard.h"
 #include "ota_update.h"
 #include "sysman.h"
@@ -421,51 +423,135 @@ static void networkTask(void *param) {
 // ── Portal mode: LVGL screen shown while AP is active ────────
 static void _show_portal_screen() {
     lv_obj_t *scr = lv_obj_create(nullptr);
-    lv_obj_set_style_bg_color(scr, lv_color_hex(0x1A1A2E), 0);
+    lv_obj_set_style_bg_color(scr, UI_COLOR_BG, 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
     lv_obj_set_style_border_width(scr, 0, 0);
+    lv_obj_clear_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
 
-    // Icon
-    lv_obj_t *icon = lv_label_create(scr);
-    lv_label_set_text(icon, LV_SYMBOL_WIFI);
-    lv_obj_set_style_text_font(icon, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(icon, lv_color_hex(0x1DB954), 0);
-    lv_obj_align(icon, LV_ALIGN_CENTER, 0, -80);
+    // Header bar (SpoolBuddy style)
+    lv_obj_t *hdr = lv_obj_create(scr);
+    lv_obj_set_size(hdr, LCD_WIDTH, UI_HEADER_H);
+    lv_obj_set_pos(hdr, 0, 0);
+    lv_obj_set_style_bg_color(hdr, UI_COLOR_BAR, 0);
+    lv_obj_set_style_bg_opa(hdr, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(hdr, 0, 0);
+    lv_obj_set_style_radius(hdr, 0, 0);
+    lv_obj_set_style_pad_all(hdr, 0, 0);
+    lv_obj_clear_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(hdr, LV_OBJ_FLAG_CLICKABLE);
 
-    // Title
-    lv_obj_t *title = lv_label_create(scr);
-    lv_label_set_text(title, "Setup Mode");
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
-    lv_obj_set_style_text_color(title, lv_color_hex(0x1DB954), 0);
-    lv_obj_align(title, LV_ALIGN_CENTER, 0, -40);
+    lv_obj_t *logo = lv_img_create(hdr);
+    lv_img_set_src(logo, &logo_wordmark);
+    lv_obj_set_pos(logo, 8, 8);
+
+    lv_obj_t *hdr_title = lv_label_create(hdr);
+    lv_label_set_text(hdr_title, "Setup Mode");
+    lv_obj_set_style_text_font(hdr_title, &lv_font_montserrat_16, 0);
+    lv_obj_set_style_text_color(hdr_title, UI_COLOR_TEXT, 0);
+    lv_obj_set_style_text_align(hdr_title, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(hdr_title, 130, 10);
+    lv_obj_set_size(hdr_title, 548, 20);
+
+    lv_obj_t *hdr_wifi = lv_label_create(hdr);
+    lv_label_set_text(hdr_wifi, LV_SYMBOL_WIFI);
+    lv_obj_set_style_text_font(hdr_wifi, &lv_font_montserrat_20, 0);
+    lv_obj_set_style_text_color(hdr_wifi, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_text_align(hdr_wifi, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_pos(hdr_wifi, 762, 8);
+    lv_obj_set_size(hdr_wifi, 28, 24);
 
     // Instructions card
     lv_obj_t *card = lv_obj_create(scr);
-    lv_obj_set_size(card, 480, 160);
-    lv_obj_align(card, LV_ALIGN_CENTER, 0, 50);
-    lv_obj_set_style_bg_color(card, lv_color_hex(0x16213E), 0);
-    lv_obj_set_style_border_color(card, lv_color_hex(0x0F3460), 0);
-    lv_obj_set_style_border_width(card, 1, 0);
-    lv_obj_set_style_radius(card, 10, 0);
-    lv_obj_set_style_pad_all(card, 16, 0);
-    lv_obj_clear_flag(card, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_pos(card, 100, 62);
+    lv_obj_set_size(card, 600, 370);
+    ui_style_card(card, 8);
+    lv_obj_set_style_pad_all(card, 20, 0);
+    lv_obj_set_flex_flow(card, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(card, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(card, 10, 0);
 
-    lv_obj_t *l1 = lv_label_create(card);
-    lv_label_set_text(l1, "1.  Connect to WiFi:  " LV_SYMBOL_WIFI "  BambuTagger-Console");
-    lv_obj_set_style_text_font(l1, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_color(l1, lv_color_hex(0xEAEAEA), 0);
-    lv_obj_align(l1, LV_ALIGN_TOP_LEFT, 0, 0);
+    lv_obj_t *title = lv_label_create(card);
+    lv_label_set_text(title, LV_SYMBOL_WIFI "  Setup Mode");
+    lv_obj_set_width(title, lv_pct(100));
+    lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
+    lv_obj_set_style_text_color(title, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
 
-    lv_obj_t *l2 = lv_label_create(card);
-    lv_label_set_text(l2, "2.  Open browser:  http://192.168.4.1");
-    lv_obj_set_style_text_font(l2, &lv_font_montserrat_18, 0);
-    lv_obj_set_style_text_color(l2, lv_color_hex(0xEAEAEA), 0);
-    lv_obj_align(l2, LV_ALIGN_TOP_LEFT, 0, 36);
+    lv_obj_t *sub = lv_label_create(card);
+    lv_label_set_text(sub, "Connect to the hotspot and open the web UI to finish setup.");
+    lv_obj_set_width(sub, lv_pct(100));
+    lv_obj_set_style_text_font(sub, &lv_font_montserrat_14, 0);
+    lv_obj_set_style_text_color(sub, UI_COLOR_MUTED, 0);
+    lv_obj_set_style_text_align(sub, LV_TEXT_ALIGN_CENTER, 0);
 
-    lv_obj_t *l3 = lv_label_create(card);
-    lv_label_set_text(l3, "3.  Enter WiFi + printer details and tap Save.");
-    lv_obj_set_style_text_font(l3, &lv_font_montserrat_16, 0);
-    lv_obj_set_style_text_color(l3, lv_color_hex(0x8899AA), 0);
-    lv_obj_align(l3, LV_ALIGN_TOP_LEFT, 0, 76);
+    struct Step { const char *icon; const char *text; };
+    const Step steps[3] = {
+        { LV_SYMBOL_WIFI, "Connect to WiFi:  BambuTagger-Console" },
+        { LV_SYMBOL_DIRECTORY, "Open browser:  http://192.168.4.1" },
+        { LV_SYMBOL_SAVE, "Enter WiFi + printer details and tap Save." },
+    };
+    for (int i = 0; i < 3; i++) {
+        lv_obj_t *row = lv_obj_create(card);
+        lv_obj_set_size(row, lv_pct(100), 48);
+        lv_obj_set_style_bg_color(row, UI_COLOR_CARD_INNER, 0);
+        lv_obj_set_style_bg_opa(row, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(row, UI_COLOR_BORDER, 0);
+        lv_obj_set_style_border_width(row, 1, 0);
+        lv_obj_set_style_radius(row, 6, 0);
+        lv_obj_set_style_shadow_width(row, 0, 0);
+        lv_obj_set_style_pad_left(row, 12, 0);
+        lv_obj_set_style_pad_right(row, 12, 0);
+        lv_obj_set_style_pad_top(row, 0, 0);
+        lv_obj_set_style_pad_bottom(row, 0, 0);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(row, LV_OBJ_FLAG_CLICKABLE);
+        lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(row, 10, 0);
+
+        lv_obj_t *ic = lv_label_create(row);
+        lv_label_set_text(ic, steps[i].icon);
+        lv_obj_set_style_text_font(ic, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(ic, UI_COLOR_ACCENT, 0);
+
+        lv_obj_t *lbl = lv_label_create(row);
+        lv_label_set_text(lbl, steps[i].text);
+        lv_obj_set_style_text_font(lbl, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(lbl, UI_COLOR_TEXT, 0);
+        lv_obj_set_flex_grow(lbl, 1);
+    }
+
+    // Status strip
+    lv_obj_t *st = lv_obj_create(scr);
+    lv_obj_set_size(st, LCD_WIDTH, UI_STATUS_H);
+    lv_obj_set_pos(st, 0, LCD_HEIGHT - UI_STATUS_H);
+    lv_obj_set_style_bg_color(st, UI_COLOR_BAR, 0);
+    lv_obj_set_style_bg_opa(st, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_color(st, UI_COLOR_BORDER, 0);
+    lv_obj_set_style_border_width(st, 1, 0);
+    lv_obj_set_style_radius(st, 0, 0);
+    lv_obj_set_style_pad_all(st, 0, 0);
+    lv_obj_clear_flag(st, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(st, LV_OBJ_FLAG_CLICKABLE);
+
+    lv_obj_t *led = lv_obj_create(st);
+    lv_obj_set_size(led, 8, 8);
+    lv_obj_set_style_radius(led, 4, 0);
+    lv_obj_set_style_bg_color(led, UI_COLOR_ACCENT_DARK, 0);
+    lv_obj_set_style_bg_opa(led, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(led, 0, 0);
+    lv_obj_set_style_pad_all(led, 0, 0);
+    lv_obj_clear_flag(led, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_clear_flag(led, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_align(led, LV_ALIGN_LEFT_MID, 10, 0);
+
+    lv_obj_t *status = lv_label_create(st);
+    lv_label_set_text(status, "Setup Hotspot ready");
+    lv_obj_set_style_text_font(status, &lv_font_montserrat_12, 0);
+    lv_obj_set_style_text_color(status, UI_COLOR_ACCENT, 0);
+    lv_obj_set_style_text_align(status, LV_TEXT_ALIGN_CENTER, 0);
+    lv_obj_set_size(status, LCD_WIDTH, UI_STATUS_H - 2);
+    lv_obj_center(status);
 
     lv_scr_load(scr);
 }
@@ -679,35 +765,76 @@ void ota_display_begin() {
     if (!_ota_overlay) {
         _ota_overlay = lv_obj_create(lv_scr_act());
         lv_obj_set_size(_ota_overlay, LCD_WIDTH, LCD_HEIGHT);
-        lv_obj_set_style_bg_color(_ota_overlay, lv_color_hex(0x1A1A2E), 0);
+        lv_obj_set_pos(_ota_overlay, 0, 0);
+        lv_obj_set_style_bg_color(_ota_overlay, UI_COLOR_BG, 0);
+        lv_obj_set_style_bg_opa(_ota_overlay, LV_OPA_COVER, 0);
         lv_obj_set_style_border_width(_ota_overlay, 0, 0);
+        lv_obj_set_style_pad_all(_ota_overlay, 0, 0);
         lv_obj_clear_flag(_ota_overlay, LV_OBJ_FLAG_SCROLLABLE);
         lv_obj_move_foreground(_ota_overlay);
 
-        lv_obj_t *title = lv_label_create(_ota_overlay);
-        lv_label_set_text(title, "Firmware Update");
-        lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
-        lv_obj_set_style_text_color(title, lv_color_hex(0x1DB954), 0);
-        lv_obj_align(title, LV_ALIGN_CENTER, 0, -80);
+        // Header bar
+        lv_obj_t *hdr = lv_obj_create(_ota_overlay);
+        lv_obj_set_size(hdr, LCD_WIDTH, UI_HEADER_H);
+        lv_obj_set_pos(hdr, 0, 0);
+        lv_obj_set_style_bg_color(hdr, UI_COLOR_BAR, 0);
+        lv_obj_set_style_bg_opa(hdr, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_width(hdr, 0, 0);
+        lv_obj_set_style_radius(hdr, 0, 0);
+        lv_obj_set_style_pad_all(hdr, 0, 0);
+        lv_obj_clear_flag(hdr, LV_OBJ_FLAG_SCROLLABLE);
+        lv_obj_clear_flag(hdr, LV_OBJ_FLAG_CLICKABLE);
 
-        _ota_bar = lv_bar_create(_ota_overlay);
-        lv_obj_set_size(_ota_bar, 400, 24);
-        lv_obj_align(_ota_bar, LV_ALIGN_CENTER, 0, -20);
+        lv_obj_t *logo = lv_img_create(hdr);
+        lv_img_set_src(logo, &logo_wordmark);
+        lv_obj_set_pos(logo, 8, 8);
+
+        lv_obj_t *hdr_title = lv_label_create(hdr);
+        lv_label_set_text(hdr_title, "BambuTagger Console");
+        lv_obj_set_style_text_font(hdr_title, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(hdr_title, UI_COLOR_TEXT, 0);
+        lv_obj_set_style_text_align(hdr_title, LV_TEXT_ALIGN_CENTER, 0);
+        lv_obj_set_pos(hdr_title, 130, 10);
+        lv_obj_set_size(hdr_title, 548, 20);
+
+        // Centered update card
+        lv_obj_t *card = lv_obj_create(_ota_overlay);
+        lv_obj_set_size(card, 500, 200);
+        lv_obj_center(card);
+        ui_style_card(card, 8);
+
+        lv_obj_t *title = lv_label_create(card);
+        lv_label_set_text(title, "Firmware Update");
+        lv_obj_set_width(title, 500);
+        lv_obj_set_pos(title, 0, 22);
+        lv_obj_set_style_text_font(title, &lv_font_montserrat_28, 0);
+        lv_obj_set_style_text_color(title, UI_COLOR_ACCENT, 0);
+        lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
+
+        _ota_bar = lv_bar_create(card);
+        lv_obj_set_size(_ota_bar, 400, 12);
+        lv_obj_set_pos(_ota_bar, 50, 86);
         lv_bar_set_range(_ota_bar, 0, 100);
         lv_bar_set_value(_ota_bar, 0, LV_ANIM_OFF);
-        lv_obj_set_style_bg_color(_ota_bar, lv_color_hex(0x0F3460), 0);
-        lv_obj_set_style_border_color(_ota_bar, lv_color_hex(0x2D3561), 0);
-        lv_obj_set_style_border_width(_ota_bar, 1, 0);
-        lv_obj_set_style_radius(_ota_bar, 10, 0);
+        lv_obj_set_style_bg_color(_ota_bar, UI_COLOR_BORDER, 0);
+        lv_obj_set_style_bg_opa(_ota_bar, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(_ota_bar, UI_COLOR_ACCENT, LV_PART_INDICATOR);
+        lv_obj_set_style_bg_opa(_ota_bar, LV_OPA_COVER, LV_PART_INDICATOR);
+        lv_obj_set_style_radius(_ota_bar, 6, 0);
+        lv_obj_set_style_radius(_ota_bar, 6, LV_PART_INDICATOR);
         lv_obj_set_style_pad_all(_ota_bar, 0, 0);
 
-        _ota_msg = lv_label_create(_ota_overlay);
+        _ota_msg = lv_label_create(card);
         lv_label_set_text(_ota_msg, "Receiving firmware…");
-        lv_obj_set_style_text_font(_ota_msg, &lv_font_montserrat_24, 0);
-        lv_obj_set_style_text_color(_ota_msg, lv_color_hex(0x90CAF9), 0);
-        lv_obj_align(_ota_msg, LV_ALIGN_CENTER, 0, 24);
+        lv_obj_set_size(_ota_msg, 440, 24);
+        lv_obj_set_pos(_ota_msg, 30, 122);
+        lv_obj_set_style_text_font(_ota_msg, &lv_font_montserrat_16, 0);
+        lv_obj_set_style_text_color(_ota_msg, UI_COLOR_TEXT, 0);
+        lv_obj_set_style_text_align(_ota_msg, LV_TEXT_ALIGN_CENTER, 0);
+        lv_label_set_long_mode(_ota_msg, LV_LABEL_LONG_SCROLL_CIRCULAR);
     } else {
         lv_obj_clear_flag(_ota_overlay, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_move_foreground(_ota_overlay);
         lv_bar_set_value(_ota_bar, 0, LV_ANIM_OFF);
         lv_label_set_text(_ota_msg, "Receiving firmware…");
     }

@@ -1,11 +1,11 @@
 #pragma once
 /**
- * screen_overview.h  —  Printer grid overview
+ * screen_overview.h — SpoolBuddy-style printer grid overview
  *
- * Shows all configured printers in a grid layout:
- *   1 printer  → full-width card
- *   2 printers → side by side (2 × 1)
- *   3-4        → 2×2 grid
+ * Shows all configured printers as dark cards inside the 800x348 content slot:
+ *   1 printer  → single large card
+ *   2 printers → two large cards side by side
+ *   3-4        → 2×2 grid of compact cards
  *
  * Tap a card → show full-screen detail for that printer.
  */
@@ -35,18 +35,39 @@ public:
 private:
     struct Card {
         lv_obj_t *root         = nullptr;
+        lv_obj_t *dot          = nullptr;
+        lv_obj_t *lbl_name     = nullptr;
         lv_obj_t *lbl_state    = nullptr;
-        lv_obj_t *lbl_ip       = nullptr;
         lv_obj_t *lbl_job      = nullptr;
+        lv_obj_t *thumb_box    = nullptr;
         lv_obj_t *img_thumb    = nullptr;
-        lv_obj_t *lbl_nozzle   = nullptr;
-        lv_obj_t *lbl_bed      = nullptr;
-        lv_obj_t *lbl_chamber  = nullptr;
-        lv_obj_t *lbl_remain   = nullptr;
+        lv_obj_t *thumb_ph     = nullptr;
+        lv_obj_t *info_large   = nullptr;
+        lv_obj_t *info_compact = nullptr;
+
+        // Large-card detail values (single column, 6 rows)
+        lv_obj_t *lg_nozzle    = nullptr;
+        lv_obj_t *lg_bed       = nullptr;
+        lv_obj_t *lg_chamber   = nullptr;
+        lv_obj_t *lg_layers    = nullptr;
+        lv_obj_t *lg_remain    = nullptr;
+        lv_obj_t *lg_speed     = nullptr;
+
+        // Compact-card detail values (2 columns × 3 rows)
+        lv_obj_t *sm_nozzle    = nullptr;
+        lv_obj_t *sm_bed       = nullptr;
+        lv_obj_t *sm_chamber   = nullptr;
+        lv_obj_t *sm_layers    = nullptr;
+        lv_obj_t *sm_speed     = nullptr;
+        lv_obj_t *sm_remain    = nullptr;
+
         lv_obj_t *bar_prog     = nullptr;
         lv_obj_t *lbl_prog     = nullptr;
-        uint8_t   *thumb_buf   = nullptr;   // scaled 100×129 RGB565
-        lv_img_dsc_t thumb_dsc = {};        // descriptor pointing to thumb_buf
+
+        uint8_t   *thumb_buf   = nullptr;
+        lv_img_dsc_t thumb_dsc = {};
+        int        thumb_size  = 0;
+        bool       compact     = false;
     } _cards[MAX_PRINTERS];
 
     lv_obj_t *_root       = nullptr;
@@ -54,7 +75,8 @@ private:
     int       _num_printers = 0;
     std::function<void(int)> _tap_cb;
 
+    void _createCard(int idx);
+    void _layoutCard(int idx, int cw, int ch, bool compact);
     void _buildLayout();
-    void _card_event_cb(lv_event_t *e, int idx);
     static void _card_static_cb(lv_event_t *e);
 };

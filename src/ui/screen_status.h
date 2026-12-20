@@ -1,20 +1,11 @@
 #pragma once
 /**
- * screen_status.h  —  Printer status screen
+ * screen_status.h — SpoolBuddy-style printer detail screen (800 x 348 content slot)
  *
- * Layout (720 × 480):
- * ┌──────────────────────────────────────────────┐
- * │  Job name                    [STATE BADGE]   │
- * │  ████████████████░░░░░░  85%                 │
- * ├──────────────────────────────────────────────┤
- * │  ┌──────────┐   🌡 Nozzle  220°C / 220°C     │
- * │  │          │   🛏 Bed      55°C /  55°C     │
- * │  │  THUMB   │   🏠 Chamber  30°C             │
- * │  │          │                                │
- * │  └──────────┘   Layers: 85 / 100             │
- * │                 Remaining: 1h 23m            │
- * │                 Speed: 100%                  │
- * └──────────────────────────────────────────────┘
+ * Title bar with optional back button, printer name + state, thin progress bar,
+ * two-column detail rows (nozzle/bed, progress/remaining, chamber/layers,
+ * speed/plate, job), square preview card on the right and bottom Pause/Stop
+ * actions while a job is active.
  */
 #include <lvgl.h>
 #include <functional>
@@ -24,7 +15,7 @@ typedef std::function<void()> PrintControlCallback;
 
 class ScreenStatus {
 public:
-    /** Create all LVGL objects inside parent container. */
+    /** Create all LVGL objects inside parent content container. */
     void create(lv_obj_t *parent);
 
     /** Refresh all labels/bar from a PrinterStatus snapshot. */
@@ -42,10 +33,10 @@ public:
     void onStop  (PrintControlCallback cb) { _stop_cb   = cb; }
 
     /** Show/hide back button + set callback (calls showOverview in UIManager). */
-    void setShowBack(bool show) { _show_back = show; }
+    void setShowBack(bool show);
     void onBack(std::function<void()> cb) { _back_cb = cb; }
 
-    /** Set the printer IP shown in the header. */
+    /** Set the printer name shown in the header. */
     void setPrinterName(const char *name);
 
     lv_obj_t *root() const { return _root; }
@@ -58,19 +49,23 @@ private:
     void _updateControls(PrintState state);
 
     lv_obj_t *_root           = nullptr;
-    lv_obj_t *_lbl_job        = nullptr;
+    lv_obj_t *_dot            = nullptr;
+    lv_obj_t *_lbl_printer    = nullptr;
     lv_obj_t *_lbl_state      = nullptr;
+    lv_obj_t *_lbl_job        = nullptr;
     lv_obj_t *_bar_prog       = nullptr;
     lv_obj_t *_lbl_prog       = nullptr;
+    lv_obj_t *_preview_card   = nullptr;
     lv_obj_t *_img_thumb      = nullptr;
+    lv_obj_t *_thumb_ph       = nullptr;
     lv_obj_t *_lbl_nozzle     = nullptr;
     lv_obj_t *_lbl_bed        = nullptr;
     lv_obj_t *_lbl_chamber    = nullptr;
     lv_obj_t *_lbl_layer      = nullptr;
     lv_obj_t *_lbl_time       = nullptr;
     lv_obj_t *_lbl_speed      = nullptr;
+    lv_obj_t *_lbl_plate      = nullptr;
     lv_obj_t *_lbl_noconn     = nullptr;
-    lv_obj_t *_lbl_printer    = nullptr;
     lv_obj_t *_btn_back       = nullptr;
 
     // Control buttons
@@ -80,16 +75,13 @@ private:
     bool      _show_back      = false;
     PrintState _last_state     = PrintState::UNKNOWN;
 
+    // Scaled thumbnail buffer (168 x 168 RGB565 in PSRAM)
+    uint8_t   *_thumb_buf     = nullptr;
+    lv_img_dsc_t _thumb_dsc   = {};
+    int        _thumb_size    = 0;
+
     PrintControlCallback _pause_cb;
     PrintControlCallback _resume_cb;
     PrintControlCallback _stop_cb;
     std::function<void()> _back_cb;
-
-    static lv_style_t _style_badge_run;
-    static lv_style_t _style_badge_idle;
-    static lv_style_t _style_badge_pause;
-    static lv_style_t _style_badge_fail;
-    static bool       _styles_init;
-    void _initStyles();
-    void _applyBadgeStyle(PrintState state);
 };

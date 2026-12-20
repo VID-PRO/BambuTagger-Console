@@ -1,20 +1,14 @@
 #pragma once
 /**
- * ui_manager.h  —  Top-level UI with left sidebar + screen switching
+ * ui_manager.h — SpoolBuddy-style shell for the Console display (800 x 480)
  *
- * Screen layout (800 × 480):
- * ┌───────┬────────────────────────────────────┐
- * │  80px │          720px                      │
- * │       │                                     │
- * │  Icon │    Active screen content            │
- * │  Menu │    (Overview, Printer, or Config)   │
- * │       │                                     │
- * └───────┴────────────────────────────────────┘
+ * Layout (mirrors BambuTagger-SpoolBuddy):
+ *   Header   40px  (#2D2D2D) wordmark | centered title | WiFi + printer icons
+ *   Content 348px  (#1A1A1A) active screen (Overview, Printer, Config)
+ *   Status   26px  (#2D2D2D) green LED + status text
+ *   Nav      48px  (#2D2D2D) Status / Printer / WiFi tabs
  *
- * Screens:
- *   OVERVIEW   — grid of printer cards (1, 2, or 2×2)
- *   PRINTER_n  — full-screen detail for one printer
- *   CONFIG_*   — WiFi / printer configuration
+ * Active tab: green icon/label on #1A1A1A; inactive: grey on #2D2D2D.
  */
 #include <lvgl.h>
 #include "../bambu/bambu_client.h"
@@ -53,10 +47,10 @@ public:
     /** Push a decoded thumbnail to a specific printer's detail screen. */
     void setThumbnail(int idx, const lv_img_dsc_t *dsc);
 
-    /** WiFi indicator: green=connected, orange=connecting, red=down. */
+    /** WiFi indicator: green=connected, amber=connecting, grey=down. */
     void setConnecting(bool connecting);
 
-    /** MQTT/printer indicator: green=at least one connected, red=all down. */
+    /** MQTT/printer indicator: green=at least one connected, grey=all down. */
     void setMqttConnected(bool connected);
 
     /** Wire up callbacks. */
@@ -76,20 +70,28 @@ public:
     ScreenOverview &overviewScreen() { return _screen_overview; }
 
 private:
-    static void _sidebar_btn_cb(lv_event_t *e);
+    static void _nav_btn_cb(lv_event_t *e);
+    void _applyNav(int tab);
+    void _refreshStatusBar();
 
-    lv_obj_t    *_sidebar         = nullptr;
-    lv_obj_t    *_btn_status      = nullptr;
-    lv_obj_t    *_btn_wifi        = nullptr;
-    lv_obj_t    *_btn_printer     = nullptr;
-    lv_obj_t    *_lbl_conn_dot    = nullptr;
-    lv_obj_t    *_lbl_mqtt_dot    = nullptr;
-    ActiveScreen _active          = ActiveScreen::OVERVIEW;
-    int          _active_printer  = 0;
-    int          _num_printers    = 1;
+    lv_obj_t    *_header        = nullptr;
+    lv_obj_t    *_content       = nullptr;
+    lv_obj_t    *_status_bar    = nullptr;
+    lv_obj_t    *_status_led    = nullptr;
+    lv_obj_t    *_lbl_status    = nullptr;
+    lv_obj_t    *_ic_wifi       = nullptr;
+    lv_obj_t    *_ic_mqtt       = nullptr;
+    lv_obj_t    *_nav_btns[3]   = {};
+    lv_obj_t    *_nav_icons[3]  = {};
+    lv_obj_t    *_nav_labels[3] = {};
+    bool         _wifi_ok       = false;
+    bool         _mqtt_ok       = false;
+    ActiveScreen _active        = ActiveScreen::OVERVIEW;
+    int          _active_printer = 0;
+    int          _num_printers   = 1;
 
-    ScreenStatus     _screen_status[MAX_PRINTERS];
-    ScreenOverview   _screen_overview;
-    ScreenConfigWiFi _screen_config_wifi;
+    ScreenStatus        _screen_status[MAX_PRINTERS];
+    ScreenOverview      _screen_overview;
+    ScreenConfigWiFi    _screen_config_wifi;
     ScreenConfigPrinter _screen_config_printer;
 };

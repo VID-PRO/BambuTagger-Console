@@ -47,4 +47,6 @@ private:
 
     void _rebuildFields();
     lv_obj_t *_makeField(lv_obj_t *parent, const char *label_text, bool password = false);
+    void _restoreScrollHeight();
+
 };
