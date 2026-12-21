@@ -13,6 +13,7 @@
  */
 
 #include <WiFi.h>
+#include <ESPmDNS.h>
 #include <WebServer.h>
 #include <Preferences.h>
 #include <Update.h>
@@ -831,13 +832,25 @@ static void _portal_register_routes() {
 // Public API
 // ─────────────────────────────────────────────────────────────
 
+// mDNS responder so http://bambutagger-console.local/ resolves in STA and AP mode
+inline void wifi_start_mdns() {
+    MDNS.end();
+    if (MDNS.begin(CONSOLE_HOSTNAME)) {
+        MDNS.addService("http", "tcp", 80);
+        log_i("mDNS: http://%s.local/", CONSOLE_HOSTNAME);
+    } else {
+        log_w("mDNS start failed");
+    }
+}
+
 // AP mode: start soft-AP + captive portal web server
 inline void wifi_portal_start() {
     WiFi.mode(WIFI_AP);
-    WiFi.setHostname(CONSOLE_HOSTNAME);
+    WiFi.softAPsetHostname(CONSOLE_HOSTNAME);
     WiFi.softAP(PORTAL_AP_SSID, PORTAL_AP_PASS);
     log_i("Portal AP: SSID=%s  IP=%s (WPA2, Passwort %s)", PORTAL_AP_SSID,
           WiFi.softAPIP().toString().c_str(), PORTAL_AP_PASS);
+    wifi_start_mdns();
 
     _portal_register_routes();
     _portal_server.begin();
@@ -847,6 +860,7 @@ inline void wifi_portal_start() {
 // STA mode: start web UI on port 80 at the device's WiFi IP
 inline void wifi_sta_server_start() {
     if (_sta_server_active) return;
+    wifi_start_mdns();
     _portal_register_routes();
     _portal_server.begin();
     _sta_server_active = true;
