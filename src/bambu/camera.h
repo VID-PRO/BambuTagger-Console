@@ -23,6 +23,10 @@ void cameraInit();
 /** Enable/disable camera fetching for printer `idx`. Cheap to call periodically. */
 void cameraService(int idx, bool active, const char *host, const char *accessCode);
 
+/** Pause camera streams while the thumbnail (FTPS/ZIP scan) is downloading;
+ *  avoids overloading the printer's preview service and WiFi link. */
+void cameraSetBusy(bool busy);
+
 /** Revision counter of the latest published frame (0 = no frame yet). */
 uint32_t cameraRev(int idx);
 /** True once at least one frame has been decoded for this printer. */

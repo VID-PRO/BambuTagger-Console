@@ -89,6 +89,7 @@ CamSlot           s_slots[MAX_PRINTERS];
 SemaphoreHandle_t s_mutex     = nullptr;
 SemaphoreHandle_t s_jpg_mutex = nullptr;
 TaskHandle_t      s_task      = nullptr;
+volatile bool     s_busy      = false;
 
 // ---------------------------------------------------------------- :6000 protocol
 
@@ -365,6 +366,14 @@ void camTask(void *) {
         for (int i = 0; i < MAX_PRINTERS; i++) {
             CamSlot &slot = s_slots[i];
 
+            if (s_busy) {
+                if (slot.stream.open) {
+                    slot.stream.close();
+                    log_i("Camera[%d]: paused for thumbnail download", i);
+                }
+                continue;
+            }
+
             char host[40], code[33];
             bool en = false;
             xSemaphoreTake(s_mutex, portMAX_DELAY);
@@ -464,7 +473,7 @@ void cameraInit() {
     s_mutex     = xSemaphoreCreateMutex();
     s_jpg_mutex = xSemaphoreCreateMutex();
     if (!s_mutex || !s_jpg_mutex) return;
-    if (xTaskCreatePinnedToCore(camTask, "camera", 24576, nullptr, 1, &s_task, 0) != pdPASS) {
+    if (xTaskCreatePinnedToCore(camTask, "camera", 16384, nullptr, 1, &s_task, 0) != pdPASS) {
         log_e("Camera: failed to start task");
         return;
     }
@@ -487,6 +496,10 @@ void cameraService(int idx, bool active, const char *host, const char *accessCod
         slot.enabled = false;
     }
     xSemaphoreGive(s_mutex);
+}
+
+void cameraSetBusy(bool busy) {
+    s_busy = busy;
 }
 
 uint32_t cameraRev(int idx) {

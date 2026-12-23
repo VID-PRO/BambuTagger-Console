@@ -5,38 +5,70 @@ extern "C" {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// Stream helpers — operate on BambuTlsClient (data channel)
-//
-// s_read: blocking read of exactly n bytes with timeout
-// s_skip: blocking skip of exactly n bytes with timeout
+// Buffered zip stream — reads the TLS data channel in chunks
 // ═════════════════════════════════════════════════════════════════════════════
-static bool s_read(BambuTlsClient &c, uint8_t *buf, size_t n, uint32_t tms) {
-    size_t   got = 0;
-    uint32_t t   = millis();
-    while (got < n) {
-        if (millis() - t > tms) return false;
-        if (c.available()) {
-            int r = c.read(buf + got, n - got);
-            if (r > 0) { got += r; t = millis(); }
-        } else delay(1);
-    }
-    return true;
-}
+struct ZipStream {
+    BambuTlsClient &c;
+    uint32_t timeout_ms;
+    uint8_t  buf[512];
+    size_t   pos = 0;
+    size_t   len = 0;
 
-static bool s_skip(BambuTlsClient &c, uint32_t n, uint32_t tms) {
-    uint8_t  tmp[256];
-    uint32_t done = 0;
-    uint32_t t    = millis();
-    while (done < n) {
-        if (millis() - t > tms) return false;
-        uint32_t chunk = min((uint32_t)sizeof(tmp), n - done);
-        if (c.available()) {
-            int r = c.read(tmp, chunk);
-            if (r > 0) { done += r; t = millis(); }
-        } else delay(1);
+    ZipStream(BambuTlsClient &c_, uint32_t t) : c(c_), timeout_ms(t) {}
+
+    bool fill() {
+        uint32_t t = millis();
+        while (millis() - t <= timeout_ms) {
+            if (c.available()) {
+                int r = c.read(buf, sizeof(buf));
+                if (r > 0) { pos = 0; len = (size_t)r; return true; }
+            } else if (!c.connected()) {
+                return false;
+            }
+            delay(1);
+        }
+        return false;
     }
-    return true;
-}
+
+    bool read(uint8_t *out, size_t n) {
+        while (n > 0) {
+            if (pos >= len && !fill()) return false;
+            size_t k = len - pos;
+            if (k > n) k = n;
+            memcpy(out, buf + pos, k);
+            pos += k; out += k; n -= k;
+        }
+        return true;
+    }
+
+    bool skip(uint32_t n) {
+        while (n > 0) {
+            if (pos >= len && !fill()) return false;
+            size_t k = len - pos;
+            if (k > (size_t)n) k = (size_t)n;
+            pos += k; n -= (uint32_t)k;
+        }
+        return true;
+    }
+
+    // Scan until a PK local-file (03 04), central-dir (01 02), or EOCD
+    // (05 06) signature is found. Consumes the signature and stores it.
+    bool scanToPk(uint32_t max_scan, uint8_t next_sig[4]) {
+        uint8_t w[4] = {};
+        int wn = 0;
+        for (uint32_t i = 0; i < max_scan; i++) {
+            if (pos >= len && !fill()) return false;
+            uint8_t b = buf[pos++];
+            w[0]=w[1]; w[1]=w[2]; w[2]=w[3]; w[3]=b;
+            if (++wn >= 4 && w[0]=='P' && w[1]=='K' &&
+                ((w[2]==3&&w[3]==4)||(w[2]==1&&w[3]==2)||(w[2]==5&&w[3]==6))) {
+                memcpy(next_sig, w, 4);
+                return true;
+            }
+        }
+        return false;
+    }
+};
 
 // ═════════════════════════════════════════════════════════════════════════════
 // Control-channel helpers
@@ -336,24 +368,28 @@ size_t FtpsClient::_downloadFile(const char *path, uint8_t *buf, size_t max_byte
 // in the local file header, actual sizes follow the compressed data).
 // ═════════════════════════════════════════════════════════════════════════════
 
-// Scan forward byte-by-byte until a PK local-file (03 04), central-dir
-// (01 02), or EOCD (05 06) signature is found.  Fills next_sig[4].
-static bool s_scan_to_pk(BambuTlsClient &s, uint32_t max_scan,
-                          uint32_t timeout_ms, uint8_t next_sig[4]) {
-    uint8_t w[4] = {};
-    int n = 0;
-    for (uint32_t i = 0; i < max_scan; i++) {
-        uint8_t b;
-        if (!s_read(s, &b, 1, timeout_ms)) return false;
-        w[0]=w[1]; w[1]=w[2]; w[2]=w[3]; w[3]=b;
-        if (++n >= 4 && w[0]=='P' && w[1]=='K') {
-            if ((w[2]==3&&w[3]==4)||(w[2]==1&&w[3]==2)||(w[2]==5&&w[3]==6)) {
-                memcpy(next_sig, w, 4);
-                return true;
-            }
-        }
+// Accept only real plate preview images: Metadata/plate_<N>.png or
+// Metadata/plate_<N>_small.png. Rejects other entries that share the prefix
+// (plate_no_light_*.png, plate_<N>.json, plate_<N>.gcode, plate_<N>.gcode.md5).
+static bool parsePlatePreview(const char *name, uint16_t &out_plate, bool &out_small) {
+    static const char PREFIX[] = "Metadata/plate_";
+    const size_t plen = sizeof(PREFIX) - 1;
+    if (strncmp(name, PREFIX, plen) != 0) return false;
+    const char *q = name + plen;
+    if (*q < '0' || *q > '9') return false;
+    uint32_t n = 0;
+    while (*q >= '0' && *q <= '9') {
+        n = n * 10u + (uint32_t)(*q - '0');
+        if (n > 65535u) return false;
+        q++;
     }
-    return false;
+    if (n == 0) return false;
+    bool small = false;
+    if (strcmp(q, "_small.png") == 0) small = true;
+    else if (strcmp(q, ".png") != 0) return false;
+    out_plate = (uint16_t)n;
+    out_small = small;
+    return true;
 }
 
 size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
@@ -363,6 +399,7 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
 
     const uint32_t MAX_SCAN     = 3UL * 1024 * 1024;
     const uint32_t DATA_TIMEOUT = TIMEOUT_MS * 6;
+    ZipStream zs(*data, DATA_TIMEOUT);
     uint32_t scanned  = 0;
     size_t   result   = 0;
     bool     have_sig = false;
@@ -379,9 +416,11 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
         uint8_t *comp;      // raw compressed bytes (PSRAM)
         size_t   clen;
         int      method;
+        uint16_t plate;     // parsed plate number (0 for generic thumbnail)
         bool     exact;     // matches requested plate exactly
+        bool     small;     // 128px *_small.png variant
     };
-    Cand cands[32];
+    Cand cands[48];
     int   ncand = 0;
 
     while (scanned < MAX_SCAN) {
@@ -390,7 +429,7 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
             memcpy(sig, next_sig, 4);
             have_sig = false;
         } else {
-            if (!s_read(*data, sig, 4, DATA_TIMEOUT)) { log_w("FTPS ZIP: timeout @ sig"); break; }
+            if (!zs.read(sig, 4)) { log_w("FTPS ZIP: timeout @ sig"); break; }
             scanned += 4;
         }
 
@@ -406,7 +445,7 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
         }
 
         uint8_t hdr[26];
-        if (!s_read(*data, hdr, 26, DATA_TIMEOUT)) break;
+        if (!zs.read(hdr, 26)) break;
         scanned += 26;
 
         uint16_t flags     = hdr[2]  | (uint16_t(hdr[3])  << 8);
@@ -418,78 +457,121 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
 
         char fname[256] = {};
         uint16_t to_read_n = (fname_len < 255) ? fname_len : 255;
-        if (!s_read(*data, (uint8_t *)fname, to_read_n, DATA_TIMEOUT)) break;
+        if (!zs.read((uint8_t *)fname, to_read_n)) break;
         scanned += fname_len;
-        if (fname_len > to_read_n && !s_skip(*data, fname_len - to_read_n, DATA_TIMEOUT)) break;
-        if (!s_skip(*data, extra_len, DATA_TIMEOUT)) break;
+        if (fname_len > to_read_n && !zs.skip(fname_len - to_read_n)) break;
+        if (!zs.skip(extra_len)) break;
         scanned += extra_len;
 
         // Streaming = data-descriptor flag; comp_sz may be 0 in header
         bool streaming = (flags & 0x08) && (comp_sz == 0);
 
         // ── Preview candidate: buffer it, keep scanning ──────────────
-        bool is_thumb = (strncmp(fname, "Metadata/thumbnail", 18) == 0);
-        bool is_plate = (strncmp(fname, "Metadata/plate_",  15) == 0);
+        // Preview candidate: only real thumbnail / plate PNGs.
+        uint16_t cand_plate = 0;
+        bool     cand_small = false;
+        bool is_thumb = (strncmp(fname, "Metadata/thumbnail", 18) == 0) &&
+                        (strstr(fname, ".png") != nullptr || strstr(fname, ".jpg") != nullptr);
+        bool is_plate = parsePlatePreview(fname, cand_plate, cand_small);
         if (!is_thumb && !is_plate) {
             if (streaming) {
                 // Scan to next PK signature; bytes consumed are data + descriptor
                 log_i("FTPS ZIP: scanning past '%s' (streaming entry)", fname);
-                if (!s_scan_to_pk(*data, MAX_SCAN, DATA_TIMEOUT, next_sig)) break;
+                if (!zs.scanToPk(MAX_SCAN, next_sig)) break;
                 have_sig = true;
             } else {
-                if (!s_skip(*data, comp_sz, DATA_TIMEOUT)) break;
+                if (!zs.skip(comp_sz)) break;
                 scanned += comp_sz;
-                if (flags & 0x08) { s_skip(*data, 16, DATA_TIMEOUT); scanned += 16; }
+                if (flags & 0x08) { zs.skip(16); scanned += 16; }
             }
             continue;
         }
 
         // Does this entry match the currently-printing plate exactly?
-        bool exact = false;
-        if (is_plate && plate_num > 0) {
-            char want[24];
-            snprintf(want, sizeof(want), "Metadata/plate_%u", plate_num);
-            exact = (strncmp(fname, want, strlen(want)) == 0);
-        }
+        bool exact = is_plate && plate_num > 0 && cand_plate == plate_num;
 
-        if (ncand >= 32) {
+        if (ncand >= 48) {
             log_w("FTPS ZIP: too many preview candidates, skipping '%s'", fname);
-            if (streaming) { if (!s_scan_to_pk(*data, MAX_SCAN, DATA_TIMEOUT, next_sig)) break; have_sig = true; }
-            else { if (!s_skip(*data, comp_sz, DATA_TIMEOUT)) break; }
+            if (streaming) { if (!zs.scanToPk(MAX_SCAN, next_sig)) break; have_sig = true; }
+            else { if (!zs.skip(comp_sz)) break; }
             continue;
         }
 
         Cand &c  = cands[ncand++];
         strncpy(c.name, fname, sizeof(c.name) - 1);
+        c.name[sizeof(c.name) - 1] = '\0';
         c.method = method;
+        c.plate  = cand_plate;
         c.exact  = exact;
+        c.small  = cand_small;
         c.comp   = nullptr;
         c.clen   = 0;
 
         if (streaming) {
             // Collect bytes into PSRAM until next PK sig, then strip the
             // trailing data descriptor to get raw compressed data.
+            // Grow the buffer on demand instead of reserving MAX_COMP per
+            // candidate: a multi-plate 3mf has 16+ previews and 16 x 512 KB
+            // would exhaust PSRAM before reaching the requested plate.
             const size_t MAX_COMP = 512 * 1024;
-            uint8_t *cbuf = (uint8_t *)heap_caps_malloc(MAX_COMP,
+            size_t cap = 4096;
+            uint8_t *cbuf = (uint8_t *)heap_caps_malloc(cap,
                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
-            if (!cbuf) cbuf = (uint8_t *)malloc(MAX_COMP);
-            if (!cbuf) { log_w("FTPS ZIP: OOM buffering streaming ptr"); continue; }
+            if (!cbuf) cbuf = (uint8_t *)malloc(cap);
+            if (!cbuf) {
+                log_w("FTPS ZIP: OOM buffering streaming '%s'", fname);
+                ncand--;
+                if (!zs.scanToPk(MAX_SCAN, next_sig)) break;
+                have_sig = true;
+                continue;
+            }
 
             size_t  clen = 0;
+            bool    overflow = false;
             uint8_t w[4] = {};
             int     wn   = 0;
-            while (clen < MAX_COMP) {
+            while (true) {
                 uint8_t b;
-                if (!s_read(*data, &b, 1, DATA_TIMEOUT)) break; // stream closed = end
-                cbuf[clen++] = b;
+                if (!zs.read(&b, 1)) break; // stream closed = end
+                if (clen < MAX_COMP) {
+                    if (clen >= cap) {
+                        size_t ncap = (cap < MAX_COMP / 2) ? cap * 2 : MAX_COMP;
+                        uint8_t *nb = (uint8_t *)heap_caps_realloc(cbuf, ncap,
+                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                        if (!nb) {
+                            nb = (uint8_t *)heap_caps_malloc(ncap,
+                                            MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+                            if (!nb) nb = (uint8_t *)malloc(ncap);
+                            if (nb) {
+                                memcpy(nb, cbuf, clen);
+                                heap_caps_free(cbuf);
+                            }
+                        }
+                        if (!nb) {
+                            log_w("FTPS ZIP: OOM growing streaming buffer for '%s'", fname);
+                            overflow = true;
+                        } else {
+                            cbuf = nb;
+                            cap  = ncap;
+                        }
+                    }
+                    if (!overflow) cbuf[clen++] = b;
+                } else {
+                    overflow = true;
+                }
                 w[0]=w[1]; w[1]=w[2]; w[2]=w[3]; w[3]=b;
                 if (++wn >= 4 && w[0]=='P' && w[1]=='K' &&
                     ((w[2]==3&&w[3]==4)||(w[2]==1&&w[3]==2)||(w[2]==5&&w[3]==6))) {
-                    clen -= 4; // remove PK sig from buffer
+                    if (!overflow) clen -= 4; // remove PK sig from buffer
                     memcpy(next_sig, w, 4);
                     have_sig = true;
                     break;
                 }
+            }
+            if (overflow) {
+                heap_caps_free(cbuf);
+                ncand--;
+                continue;   // next PK signature (if any) is already in have_sig
             }
             // Strip data descriptor: [optional sig 50 4B 07 08] CRC(4) compSz(4) uncompSz(4)
             if (clen >= 16 &&
@@ -513,8 +595,8 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
             uint8_t *cbuf = (uint8_t *)heap_caps_malloc(comp_sz,
                                 MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
             if (!cbuf) cbuf = (uint8_t *)malloc(comp_sz);
-            if (!cbuf) { log_w("FTPS ZIP: OOM non-streaming cand"); if (!s_skip(*data, comp_sz, DATA_TIMEOUT)) break; continue; }
-            if (s_read(*data, cbuf, comp_sz, DATA_TIMEOUT * 2)) {
+            if (!cbuf) { log_w("FTPS ZIP: OOM non-streaming cand"); if (!zs.skip(comp_sz)) break; continue; }
+            if (zs.read(cbuf, comp_sz)) {
                 c.comp = cbuf;
                 c.clen = comp_sz;
                 log_i("FTPS ZIP: buffered '%s' %uB", fname, (unsigned)comp_sz);
@@ -526,26 +608,52 @@ size_t FtpsClient::_extractFromMf(const char *path, uint16_t plate_num,
     }
 
     // ── Pick the best buffered preview after the full scan ────────
-    // Priority: exact requested plate > generic thumbnail > any plate_*.
-    int pickExact = -1, pickGeneric = -1, pickPlate = -1;
+    // Priority:
+    //   1. exact requested plate (full-size > *_small)
+    //   2. generic Metadata/thumbnail*.png
+    //   3. only if the archive contains exactly ONE distinct plate
+    //      (e.g. single-plate sliced cache files that always normalise the
+    //      preview to plate_1): that sole plate's preview.
+    // Multi-plate archives never fall back to a different plate, so a wrong
+    // plate preview cannot be shown when the requested plate is missing.
+    int pickExact = -1, pickGeneric = -1, pickSingle = -1;
+    uint16_t onlyPlate = 0;
+    bool multiPlate = false;
     for (int i = 0; i < ncand; i++) {
         Cand &d = cands[i];
+        if (d.plate > 0) {
+            if (onlyPlate == 0) onlyPlate = d.plate;
+            else if (onlyPlate != d.plate) multiPlate = true;
+        }
         if (d.exact) {
-            if (pickExact < 0 || d.clen > cands[pickExact].clen) pickExact = i;
-        } else if (strncmp(d.name, "Metadata/thumbnail", 18) == 0) {
+            if (pickExact < 0) pickExact = i;
+            else {
+                Cand &p = cands[pickExact];
+                if ((p.small && !d.small) || (p.small == d.small && d.clen > p.clen)) pickExact = i;
+            }
+        } else if (d.plate == 0 && strncmp(d.name, "Metadata/thumbnail", 18) == 0) {
             if (pickGeneric < 0 || d.clen > cands[pickGeneric].clen) pickGeneric = i;
-        } else if (strncmp(d.name, "Metadata/plate_", 15) == 0) {
-            if (pickPlate < 0 || d.clen > cands[pickPlate].clen) pickPlate = i;
+        }
+    }
+    if (pickExact < 0 && pickGeneric < 0 && onlyPlate > 0 && !multiPlate) {
+        for (int i = 0; i < ncand; i++) {
+            Cand &d = cands[i];
+            if (d.plate != onlyPlate) continue;
+            if (pickSingle < 0) pickSingle = i;
+            else {
+                Cand &p = cands[pickSingle];
+                if ((p.small && !d.small) || (p.small == d.small && d.clen > p.clen)) pickSingle = i;
+            }
         }
     }
     int pick = (pickExact >= 0) ? pickExact
              : (pickGeneric >= 0) ? pickGeneric
-             : (pickPlate >= 0)  ? pickPlate : -1;
+             : (pickSingle >= 0)  ? pickSingle : -1;
 
     if (pick >= 0 && cands[pick].comp && cands[pick].clen > 0) {
         Cand &d = cands[pick];
-        log_i("FTPS ZIP: thumb from '%s' (%uB, method=%d)", d.name,
-              (unsigned)d.clen, d.method);
+        log_i("FTPS ZIP: thumb from '%s' (%uB, method=%d, exact=%d)",
+              d.name, (unsigned)d.clen, d.method, d.exact ? 1 : 0);
         if (d.method == 0) {
             size_t n = min(d.clen, max_bytes);
             memcpy(out_buf, d.comp, n);

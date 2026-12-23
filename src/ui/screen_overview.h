@@ -27,6 +27,9 @@ public:
     /** Push a decoded thumbnail to a card. */
     void setThumbnail(int idx, const lv_img_dsc_t *dsc);
 
+    /** Hide the thumbnail and show the placeholder again. */
+    void clearThumbnail(int idx);
+
     /** Register tap callback (passes printer index). */
     void onPrinterTap(std::function<void(int)> cb) { _tap_cb = cb; }
 

@@ -23,8 +23,9 @@ static void urlDecode(char *dst, const char *src, size_t dstLen) {
 
 // Bambu printers don't always expose a plate_num field in MQTT status, but the
 // on-printer gcode path (e.g. /data/Metadata/plate_3.gcode) and the job name
-// (e.g. "wing_plate_3") encode the plate being printed as "plate_<N>".
-// Scan for the number after the last "plate_" (case-insensitive) token.
+// (e.g. "wing_plate_3" or "Model_Plate 3") encode the plate being printed as
+// "plate_<N>" / "plate <N>". Scan for the number after the last "plate" token
+// (case-insensitive, optional '_', ' ' or '-' separator).
 static uint16_t parsePlateFrom(const char *s) {
     if (!s) return 0;
     const char *best = nullptr;
@@ -32,8 +33,10 @@ static uint16_t parsePlateFrom(const char *s) {
         // case-insensitive match of "plate"
         if ((*p=='p'||*p=='P') && (p[1]=='l'||p[1]=='L') &&
             (p[2]=='a'||p[2]=='A') && (p[3]=='t'||p[3]=='T') &&
-            (p[4]=='e'||p[4]=='E') && p[5] == '_') {
-            best = p + 6;
+            (p[4]=='e'||p[4]=='E')) {
+            const char *q = p + 5;
+            if (*q == '_' || *q == ' ' || *q == '-') q++;
+            if (*q >= '0' && *q <= '9') best = q;
         }
     }
     if (!best) return 0;
@@ -229,6 +232,10 @@ void BambuClient::_parse(JsonDocument &doc) {
         urlDecode(_status.job_name, jn, sizeof(_status.job_name));
         strncpy(_last_job_name, jn, sizeof(_last_job_name) - 1);
         _status.fresh_thumb = true;  // signal: fetch new thumbnail
+        // Never reuse the previous job's plate/path while waiting for the
+        // next status report; the gcode_file and plate blocks below fill them.
+        _status.plate_num = 0;
+        _status.gcode_file[0] = '\0';
     }
     const char *pid = print["project_id"] | "";
     if (strlen(pid) > 0) strncpy(_status.project_id, pid, sizeof(_status.project_id) - 1);
@@ -260,11 +267,11 @@ void BambuClient::_parse(JsonDocument &doc) {
     {
         uint16_t pn = 0;
         if (!print["plate_num"].isNull()) {
-            pn = (uint16_t)print["plate_num"].as<int>();
-        } else {
-            pn = parsePlateFrom(gf);
-            if (pn == 0) pn = parsePlateFrom(jn);   // job name fallback
+            int mp = print["plate_num"].as<int>();
+            if (mp > 0 && mp <= 65535) pn = (uint16_t)mp;
         }
+        if (pn == 0) pn = parsePlateFrom(gf);
+        if (pn == 0) pn = parsePlateFrom(jn);   // job name fallback
         if (pn > 0 && pn != _status.plate_num) {
             _status.plate_num = pn;
             if (strlen(_status.job_name) > 0) {
@@ -274,6 +281,9 @@ void BambuClient::_parse(JsonDocument &doc) {
                 _status.fresh_thumb = true;
             }
         }
+        // Leave plate_num at 0 when the plate cannot be determined yet.
+        // The thumbnail archive selection handles 0 as "unknown" and will
+        // never show a different plate's preview from a multi-plate 3mf.
     }
 
     // ── Temperatures ─────────────────────────────────────────

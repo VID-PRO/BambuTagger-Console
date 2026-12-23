@@ -72,6 +72,10 @@ static int                g_thumb_fail_pi  = -1;    // printer index whose downl
 // Preview card: alternate every 5 s between the FTPS job thumbnail and the
 // live camera still while a job is running/paused/finished (Core 1 only).
 static bool           g_thumb_valid[MAX_PRINTERS]  = {};
+static volatile uint32_t g_thumb_seq[MAX_PRINTERS] = {};
+static uint32_t       g_thumb_ready_seq = 0;      // request generation of ready frame
+static char           g_disp_job[MAX_PRINTERS][64] = {};
+static uint16_t       g_disp_plate[MAX_PRINTERS] = {};
 static PrintState     g_last_state[MAX_PRINTERS]   = {};
 static uint8_t        g_preview_src[MAX_PRINTERS]  = {};   // 0 none, 1 thumb, 2 camera
 static uint32_t       g_cam_seen_rev[MAX_PRINTERS] = {};
@@ -207,6 +211,7 @@ static void reconnectAll() {
 struct ThumbRequest {
     int      printer;
     uint16_t plate;      // currently-printing plate (1-based)
+    uint32_t seq;        // generation: results from older requests are dropped
     char     job[64];
     char     gcode[128];
 };
@@ -218,15 +223,28 @@ static void thumbTask(void *param) {
     ThumbRequest req;
     for (;;) {
         if (xQueueReceive(g_thumb_queue, &req, portMAX_DELAY) != pdTRUE) continue;
+        if (req.printer < 0 || req.printer >= MAX_PRINTERS) continue;
+        if (req.seq != g_thumb_seq[req.printer]) {
+            log_i("Thumb request stale before start, dropped: %s", req.job);
+            continue;
+        }
 
-        log_i("Fetching thumbnail for printer %d: %s", req.printer, req.job);
+        log_i("Fetching thumbnail for printer %d: %s (plate %u)", req.printer, req.job, (unsigned)req.plate);
 
         if (!g_thumb_buf) {
             g_thumb_buf = (uint8_t *)ps_malloc(256 * 1024);
             if (!g_thumb_buf) { log_e("ps_malloc thumb_buf failed"); continue; }
         }
 
+        cameraSetBusy(true);
         size_t png_sz = g_ftp[req.printer].downloadThumbnail(req.job, req.gcode, req.plate, g_thumb_buf, 256*1024);
+        cameraSetBusy(false);
+
+        // A newer job/plate request may have arrived while downloading.
+        if (req.seq != g_thumb_seq[req.printer]) {
+            log_i("Thumbnail result stale after download, dropped: %s", req.job);
+            continue;
+        }
 
         // Save thumbnail for web dashboard
         if (png_sz > 0 && png_sz <= WEB_THUMB_MAX_SIZE) {
@@ -241,8 +259,6 @@ static void thumbTask(void *param) {
             }
         }
         g_web_printer_count = g_printer_count;
-
-        if (req.printer < 0 || req.printer >= MAX_PRINTERS) continue;
 
         if (png_sz == 0) {
             log_w("Thumbnail download failed, showing placeholder");
@@ -277,6 +293,11 @@ static void thumbTask(void *param) {
             sprite.readRect(0, 0, THUMB_W, THUMB_H, (lgfx::rgb565_t *)g_thumb_rgb[req.printer]);
             sprite.deleteSprite();
 
+            if (req.seq != g_thumb_seq[req.printer]) {
+                log_i("Thumbnail result stale after decode, dropped: %s", req.job);
+                continue;
+            }
+
             lv_img_dsc_t &dsc = g_thumb_dsc[req.printer];
             dsc.header.w   = THUMB_W;
             dsc.header.h   = THUMB_H;
@@ -287,6 +308,7 @@ static void thumbTask(void *param) {
             xSemaphoreTake(g_thumb_mutex, portMAX_DELAY);
             g_thumb_ready = true;
             g_thumb_ready_pi = req.printer;
+            g_thumb_ready_seq = req.seq;
             xSemaphoreGive(g_thumb_mutex);
         } else {
             log_e("Sprite alloc failed for thumbnail decode");
@@ -316,23 +338,19 @@ static void networkTask(void *param) {
                          ser, slen >= 3 ? ser + slen - 3 : ser);
             }
 
-            // Defer LVGL update to the main loop so Core 1 never holds
-            // LV_LOCK, which would block HTTP processing on Core 0.
-            if (g_status_queue) {
-                StatusUpdate su;
-                su.idx    = i;
-                su.status = sc;
-                if (xQueueSend(g_status_queue, &su, 0) != pdTRUE) {
-                    // Queue full — drop this frame; next one will follow.
-                }
-            }
-
-            // Update web dashboard status (preserve thumb_gen across resets)
+            // Update web dashboard status (preserve thumb_gen across resets,
+            // and only keep has_thumb when the cached image belongs to the
+            // exact same job + plate)
+            char prev_job[sizeof(g_web_status[i].job_name)] = {};
+            strlcpy(prev_job, g_web_status[i].job_name, sizeof(prev_job));
+            uint16_t prev_plate = g_web_status[i].plate_num;
             uint8_t old_gen = g_web_status[i].thumb_gen;
-            bool    old_thumb = g_web_status[i].has_thumb;
+            bool old_thumb = g_web_status[i].has_thumb;
+            bool same_thumb = old_thumb && strcmp(prev_job, sc.job_name) == 0 && prev_plate == sc.plate_num;
             g_web_status[i] = {};
             g_web_status[i].thumb_gen = old_gen;
-            g_web_status[i].has_thumb = old_thumb;
+            g_web_status[i].has_thumb = same_thumb;
+            if (!same_thumb) g_web_thumb_sz[i] = 0;
             strncpy(g_web_status[i].name,         sc.name,            sizeof(g_web_status[i].name) - 1);
             strncpy(g_web_status[i].state,        sc.state_str,         sizeof(g_web_status[i].state) - 1);
             strncpy(g_web_status[i].job_name,     sc.job_name,        sizeof(g_web_status[i].job_name) - 1);
@@ -351,28 +369,41 @@ static void networkTask(void *param) {
             g_web_status[i].sd_present   = sc.sd_present;
 
             if (s.fresh_thumb && strlen(s.job_name) > 0) {
-                // Bambu printers send fresh_thumb=true on every status
-                // report while printing.  Skip if we already have a
-                // thumbnail for this job+plate to avoid redundant downloads,
-                // but allow a re-fetch when the printing plate advances.
-                if (g_web_status[i].has_thumb &&
+                // Skip when the cached thumbnail really belongs to this
+                // job + plate (same_thumb).
+                if (same_thumb && g_web_status[i].has_thumb &&
                     strcmp(g_web_status[i].job_name, s.job_name) == 0 &&
                     g_web_status[i].plate_num == s.plate_num) {
                     ((PrinterStatus &)s).fresh_thumb = false;
-                    return;
-                }
-                log_i("MQTT thumb trigger printer=%d job=%s plate=%u",
-                      i, s.job_name, s.plate_num);
-                if (g_thumb_queue) {
-                    ThumbRequest req;
+                } else {
+                    ThumbRequest req{};
                     req.printer = i;
-                    req.plate   = s.plate_num;
-                    strncpy(req.job,   s.job_name,   sizeof(req.job)   - 1);
-                    strncpy(req.gcode, s.gcode_file, sizeof(req.gcode) - 1);
-                    BaseType_t qok = xQueueSend(g_thumb_queue, &req, 0);
-                    if (qok != pdTRUE) log_w("thumb queue FULL, dropping request");
+                    req.plate   = s.plate_num;   // 0 = unknown, archive selection decides safely
+                    req.seq     = ++g_thumb_seq[i];
+                    strlcpy(req.job,   s.job_name,   sizeof(req.job));
+                    strlcpy(req.gcode, s.gcode_file, sizeof(req.gcode));
+                    log_i("MQTT thumb trigger printer=%d job=%s plate=%u seq=%u",
+                          i, s.job_name, (unsigned)req.plate, (unsigned)req.seq);
+                    BaseType_t qok = g_thumb_queue ? xQueueSend(g_thumb_queue, &req, 0) : pdFALSE;
+                    if (qok == pdTRUE) {
+                        ((PrinterStatus &)s).fresh_thumb = false;
+                    } else {
+                        log_w("thumb queue FULL, retrying on next status");
+                    }
                 }
-                ((PrinterStatus &)s).fresh_thumb = false;
+            }
+
+            // Defer LVGL update to the main loop so Core 1 never holds
+            // LV_LOCK, which would block HTTP processing on Core 0. Sent last
+            // so the thumbnail generation is already bumped when Core 1
+            // invalidates the previous job/plate preview.
+            if (g_status_queue) {
+                StatusUpdate su;
+                su.idx    = i;
+                su.status = sc;
+                if (xQueueSend(g_status_queue, &su, 0) != pdTRUE) {
+                    // Queue full — drop this frame; next one will follow.
+                }
             }
         });
         g_bambu[i].begin(g_printer_cfg[i].ip, g_printer_cfg[i].serial, g_printer_cfg[i].code);
@@ -712,13 +743,14 @@ void setup() {
     // Spawn network task on Core 0
     g_thumb_queue = xQueueCreate(8, sizeof(ThumbRequest));
 
+    // Spawn live-camera task first (before the network tasks fragment the
+    // internal heap) so it reliably gets its stack; it idles until enabled.
+    cameraInit();
+
     xTaskCreatePinnedToCore(networkTask, "network", 12288, nullptr, 2, nullptr, 0);
 
     // Spawn thumbnail task on Core 0
     xTaskCreatePinnedToCore(thumbTask,   "thumb",   20480, nullptr, 1, &g_thumb_task_handle, 0);
-
-    // Spawn live-camera task on Core 0 (alternates with the thumbnail preview)
-    cameraInit();
 
     log_i("Setup complete");
 }
@@ -757,6 +789,20 @@ static void previewOnThumbFailed(int pi) {
     g_alt_active[pi]  = false;
     if (g_preview_src[pi] != 2) {
         g_ui.statusScreen(pi).clearThumbnail();
+        g_ui.overviewScreen().clearThumbnail(pi);
+        g_preview_src[pi] = 0;
+    }
+}
+
+// Job or plate changed: drop the previous preview immediately so a preview
+// from another plate/job is never shown while the new one is being fetched.
+static void previewInvalidate(int pi) {
+    if (pi < 0 || pi >= MAX_PRINTERS) return;
+    g_thumb_valid[pi] = false;
+    g_alt_active[pi]  = false;
+    if (g_preview_src[pi] != 2) {
+        g_ui.statusScreen(pi).clearThumbnail();
+        g_ui.overviewScreen().clearThumbnail(pi);
         g_preview_src[pi] = 0;
     }
 }
@@ -799,6 +845,7 @@ static void previewAlternate(uint32_t now) {
                     previewShowThumb(i);
                 } else {
                     g_ui.statusScreen(i).clearThumbnail();
+                    g_ui.overviewScreen().clearThumbnail(i);
                     g_preview_src[i] = 0;
                 }
             }
@@ -853,17 +900,27 @@ void loop() {
     // data arrives faster than LVGL can process it.
     StatusUpdate su;
     if (g_status_queue && xQueueReceive(g_status_queue, &su, 0) == pdTRUE) {
-        if (su.idx >= 0 && su.idx < MAX_PRINTERS) g_last_state[su.idx] = su.status.state;
+        if (su.idx >= 0 && su.idx < MAX_PRINTERS) {
+            g_last_state[su.idx] = su.status.state;
+            if (strcmp(g_disp_job[su.idx], su.status.job_name) != 0 ||
+                g_disp_plate[su.idx] != su.status.plate_num) {
+                strlcpy(g_disp_job[su.idx], su.status.job_name, sizeof(g_disp_job[su.idx]));
+                g_disp_plate[su.idx] = su.status.plate_num;
+                previewInvalidate(su.idx);
+            }
+        }
         g_ui.updateStatus(su.idx, su.status);
     }
 
     bool thumb_ready = false;
     int  thumb_pi    = -1;
+    uint32_t thumb_seq = 0;
     int  thumb_fail  = -1;
     xSemaphoreTake(g_thumb_mutex, portMAX_DELAY);
     if (g_thumb_ready) {
         thumb_ready   = true;
         thumb_pi      = g_thumb_ready_pi;
+        thumb_seq     = g_thumb_ready_seq;
         g_thumb_ready = false;
         g_thumb_ready_pi = -1;
     }
@@ -874,8 +931,13 @@ void loop() {
     xSemaphoreGive(g_thumb_mutex);
 
     if (thumb_ready && thumb_pi >= 0) {
-        log_i("Pushing thumb to screens printer=%d", thumb_pi);
-        previewOnThumbReady(thumb_pi);
+        if (thumb_pi < MAX_PRINTERS && thumb_seq == g_thumb_seq[thumb_pi]) {
+            log_i("Pushing thumb to screens printer=%d", thumb_pi);
+            previewOnThumbReady(thumb_pi);
+        } else {
+            log_i("Thumbnail result stale at display, dropped (printer=%d seq=%u)",
+                  thumb_pi, (unsigned)thumb_seq);
+        }
     }
     if (thumb_fail >= 0) previewOnThumbFailed(thumb_fail);
 

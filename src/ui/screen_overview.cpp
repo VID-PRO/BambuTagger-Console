@@ -467,6 +467,15 @@ void ScreenOverview::setThumbnail(int idx, const lv_img_dsc_t *dsc) {
     lv_obj_invalidate(c.img_thumb);
 }
 
+void ScreenOverview::clearThumbnail(int idx) {
+    if (idx < 0 || idx >= MAX_PRINTERS || !_cards[idx].root) return;
+    Card &c = _cards[idx];
+    lv_obj_add_flag(c.img_thumb, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_clear_flag(c.thumb_ph, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_center(c.thumb_ph);
+    lv_obj_invalidate(c.thumb_box);
+}
+
 // ─────────────────────────────────────────────────────────────
 void ScreenOverview::_card_static_cb(lv_event_t *e) {
     auto *self = (ScreenOverview *)lv_event_get_user_data(e);

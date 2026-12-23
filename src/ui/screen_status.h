@@ -2,10 +2,11 @@
 /**
  * screen_status.h — SpoolBuddy-style printer detail screen (800 x 348 content slot)
  *
- * Title bar with optional back button, printer name + state, thin progress bar,
- * two-column detail rows (nozzle/bed, progress/remaining, chamber/layers,
- * speed/plate, job), square preview card on the right and bottom Pause/Stop
- * actions while a job is active.
+ * Full-width top bar with the print/job name (and optional back button),
+ * full-width progress bar, two-column detail rows on the left (printer,
+ * nozzle/bed, progress/remaining, chamber/layers, speed/plate), large preview
+ * card on the right below the progress bar, and bottom Pause/Stop actions
+ * while a job is active.
  */
 #include <lvgl.h>
 #include <functional>

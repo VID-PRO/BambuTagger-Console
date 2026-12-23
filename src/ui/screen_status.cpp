@@ -5,7 +5,7 @@
 #include <string.h>
 #include <esp_heap_caps.h>
 
-static const int THUMB_DISP = 168;
+static const int THUMB_DISP = 264;
 
 static void _transparent(lv_obj_t *obj) {
     lv_obj_set_style_bg_opa(obj, LV_OPA_TRANSP, 0);
@@ -23,7 +23,7 @@ static lv_obj_t *_make_pair_row(lv_obj_t *parent,
     lv_obj_t *row = lv_obj_create(parent);
     _transparent(row);
     lv_obj_set_width(row, lv_pct(100));
-    lv_obj_set_height(row, LV_SIZE_CONTENT);
+    lv_obj_set_height(row, 36);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(row, 18, 0);
@@ -41,7 +41,7 @@ static lv_obj_t *_make_pair_row(lv_obj_t *parent,
         lv_label_set_text(cl, cap);
         lv_obj_set_style_text_font(cl, &lv_font_montserrat_12, 0);
         lv_obj_set_style_text_color(cl, UI_COLOR_MUTED, 0);
-        lv_obj_set_width(cl, 82);
+        lv_obj_set_width(cl, 76);
 
         lv_obj_t *vl = lv_label_create(col);
         lv_label_set_text(vl, "-");
@@ -63,7 +63,7 @@ static lv_obj_t *_make_full_row(lv_obj_t *parent, const char *cap, lv_obj_t **va
     lv_obj_t *row = lv_obj_create(parent);
     _transparent(row);
     lv_obj_set_width(row, lv_pct(100));
-    lv_obj_set_height(row, LV_SIZE_CONTENT);
+    lv_obj_set_height(row, 36);
     lv_obj_set_flex_flow(row, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(row, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
 
@@ -71,7 +71,7 @@ static lv_obj_t *_make_full_row(lv_obj_t *parent, const char *cap, lv_obj_t **va
     lv_label_set_text(cl, cap);
     lv_obj_set_style_text_font(cl, &lv_font_montserrat_12, 0);
     lv_obj_set_style_text_color(cl, UI_COLOR_MUTED, 0);
-    lv_obj_set_width(cl, 82);
+    lv_obj_set_width(cl, 76);
 
     lv_obj_t *vl = lv_label_create(row);
     lv_label_set_text(vl, "-");
@@ -98,9 +98,9 @@ void ScreenStatus::create(lv_obj_t *parent) {
     lv_obj_set_style_radius(_root, 0, 0);
     lv_obj_clear_flag(_root, LV_OBJ_FLAG_SCROLLABLE);
 
-    // ── Title bar (28 px) with optional back button ───────────
+    // ── Top bar (36 px): job/print name at the very top ──────
     lv_obj_t *bar = lv_obj_create(_root);
-    lv_obj_set_size(bar, UI_CONTENT_W, 28);
+    lv_obj_set_size(bar, UI_CONTENT_W, 36);
     lv_obj_set_pos(bar, 0, 0);
     lv_obj_set_style_bg_color(bar, UI_COLOR_BAR, 0);
     lv_obj_set_style_bg_opa(bar, LV_OPA_COVER, 0);
@@ -110,16 +110,16 @@ void ScreenStatus::create(lv_obj_t *parent) {
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(bar, LV_OBJ_FLAG_CLICKABLE);
 
-    lv_obj_t *title = lv_label_create(bar);
-    lv_label_set_text(title, "Printer");
-    lv_obj_set_style_text_font(title, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(title, UI_COLOR_ACCENT, 0);
-    lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);
-    lv_obj_set_size(title, UI_CONTENT_W, 28);
-    lv_obj_center(title);
+    _lbl_job = lv_label_create(bar);
+    lv_label_set_text(_lbl_job, "No active print");
+    lv_obj_set_style_text_font(_lbl_job, &lv_font_montserrat_24, 0);
+    lv_obj_set_style_text_color(_lbl_job, UI_COLOR_MUTED, 0);
+    lv_label_set_long_mode(_lbl_job, LV_LABEL_LONG_DOT);
+    lv_obj_set_pos(_lbl_job, 12, 3);
+    lv_obj_set_size(_lbl_job, 588, 30);
 
     _btn_back = lv_btn_create(bar);
-    lv_obj_set_size(_btn_back, 40, 28);
+    lv_obj_set_size(_btn_back, 36, 36);
     lv_obj_set_pos(_btn_back, 0, 0);
     lv_obj_set_style_bg_opa(_btn_back, LV_OPA_TRANSP, 0);
     lv_obj_set_style_border_width(_btn_back, 0, 0);
@@ -136,10 +136,10 @@ void ScreenStatus::create(lv_obj_t *parent) {
     lv_obj_set_style_text_color(back_lbl, UI_COLOR_ACCENT, 0);
     lv_obj_center(back_lbl);
 
-    // ── Printer status row ────────────────────────────────────
-    _dot = lv_obj_create(_root);
+    // State dot + label on the right of the top bar
+    _dot = lv_obj_create(bar);
     lv_obj_set_size(_dot, 10, 10);
-    lv_obj_set_pos(_dot, 12, 43);
+    lv_obj_set_pos(_dot, 616, 13);
     lv_obj_set_style_radius(_dot, 5, 0);
     lv_obj_set_style_bg_color(_dot, UI_COLOR_DIM, 0);
     lv_obj_set_style_bg_opa(_dot, LV_OPA_COVER, 0);
@@ -148,26 +148,18 @@ void ScreenStatus::create(lv_obj_t *parent) {
     lv_obj_clear_flag(_dot, LV_OBJ_FLAG_SCROLLABLE);
     lv_obj_clear_flag(_dot, LV_OBJ_FLAG_CLICKABLE);
 
-    _lbl_printer = lv_label_create(_root);
-    lv_label_set_text(_lbl_printer, "");
-    lv_obj_set_style_text_font(_lbl_printer, &lv_font_montserrat_20, 0);
-    lv_obj_set_style_text_color(_lbl_printer, UI_COLOR_TEXT, 0);
-    lv_obj_set_pos(_lbl_printer, 28, 34);
-    lv_obj_set_width(_lbl_printer, 396);
-    lv_label_set_long_mode(_lbl_printer, LV_LABEL_LONG_DOT);
-
-    _lbl_state = lv_label_create(_root);
+    _lbl_state = lv_label_create(bar);
     lv_label_set_text(_lbl_state, "IDLE");
     lv_obj_set_style_text_font(_lbl_state, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(_lbl_state, UI_COLOR_MUTED, 0);
     lv_obj_set_style_text_align(_lbl_state, LV_TEXT_ALIGN_RIGHT, 0);
-    lv_obj_set_pos(_lbl_state, 432, 38);
-    lv_obj_set_width(_lbl_state, 160);
+    lv_obj_set_pos(_lbl_state, 632, 8);
+    lv_obj_set_size(_lbl_state, 156, 20);
 
-    // ── Progress bar ──────────────────────────────────────────
+    // ── Progress bar (full width) ────────────────────────────
     _bar_prog = lv_bar_create(_root);
-    lv_obj_set_pos(_bar_prog, 12, 74);
-    lv_obj_set_size(_bar_prog, 580, 8);
+    lv_obj_set_pos(_bar_prog, 12, 44);
+    lv_obj_set_size(_bar_prog, 776, 10);
     lv_bar_set_range(_bar_prog, 0, 100);
     lv_bar_set_value(_bar_prog, 0, LV_ANIM_OFF);
     lv_obj_set_style_bg_color(_bar_prog, UI_COLOR_BORDER, 0);
@@ -181,22 +173,22 @@ void ScreenStatus::create(lv_obj_t *parent) {
     // ── Detail rows (left) ────────────────────────────────────
     lv_obj_t *info = lv_obj_create(_root);
     _transparent(info);
-    lv_obj_set_pos(info, 12, 98);
-    lv_obj_set_size(info, 580, 165);
+    lv_obj_set_pos(info, 12, 62);
+    lv_obj_set_size(info, 480, 228);
     lv_obj_set_flex_flow(info, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(info, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
-    lv_obj_set_style_pad_row(info, 6, 0);
+    lv_obj_set_style_pad_row(info, 12, 0);
 
+    _make_full_row(info, "Printer",   &_lbl_printer);
     _make_pair_row(info, "Nozzle",   &_lbl_nozzle,  "Bed",       &_lbl_bed);
     _make_pair_row(info, "Progress", &_lbl_prog,    "Remaining", &_lbl_time);
     _make_pair_row(info, "Chamber",  &_lbl_chamber, "Layers",    &_lbl_layer);
     _make_pair_row(info, "Speed",    &_lbl_speed,   "Plate",     &_lbl_plate);
-    _make_full_row(info, "Job",      &_lbl_job);
 
-    // ── Preview card (right) ──────────────────────────────────
+    // ── Preview card (right, directly below the progress bar) ─
     _preview_card = lv_obj_create(_root);
-    lv_obj_set_pos(_preview_card, 604, 70);
-    lv_obj_set_size(_preview_card, 184, 184);
+    lv_obj_set_pos(_preview_card, 508, 62);
+    lv_obj_set_size(_preview_card, 280, 280);
     ui_style_card(_preview_card, 8);
     lv_obj_clear_flag(_preview_card, LV_OBJ_FLAG_CLICKABLE);
 
@@ -266,6 +258,10 @@ void ScreenStatus::create(lv_obj_t *parent) {
 void ScreenStatus::update(const PrinterStatus &s) {
     if (_show_back && _btn_back) lv_obj_clear_flag(_btn_back, LV_OBJ_FLAG_HIDDEN);
     else if (_btn_back)          lv_obj_add_flag(_btn_back, LV_OBJ_FLAG_HIDDEN);
+    if (_lbl_job) {
+        lv_obj_set_pos(_lbl_job, _show_back ? 42 : 12, 3);
+        lv_obj_set_width(_lbl_job, _show_back ? 558 : 588);
+    }
 
     if (strlen(s.name) > 0) setPrinterName(s.name);
 
@@ -427,4 +423,8 @@ void ScreenStatus::setShowBack(bool show) {
     if (!_btn_back) return;
     if (show) lv_obj_clear_flag(_btn_back, LV_OBJ_FLAG_HIDDEN);
     else      lv_obj_add_flag(_btn_back, LV_OBJ_FLAG_HIDDEN);
+    if (_lbl_job) {
+        lv_obj_set_pos(_lbl_job, show ? 42 : 12, 3);
+        lv_obj_set_width(_lbl_job, show ? 558 : 588);
+    }
 }
