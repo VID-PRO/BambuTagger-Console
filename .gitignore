@@ -5,7 +5,7 @@
 .vscode/ipch
 .DS_Store
 ._*
-*.pdf
+
 # Web UI build artefacts
 web/node_modules/
 web/dist/
