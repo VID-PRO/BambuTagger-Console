@@ -189,7 +189,12 @@ bool FtpsClient::_parsePasv(const char *reply, char *data_ip, uint16_t &data_por
     int h1, h2, h3, h4, p1, p2;
     if (sscanf(p + 1, "%d,%d,%d,%d,%d,%d", &h1, &h2, &h3, &h4, &p1, &p2) != 6)
         return false;
-    sprintf(data_ip, "%d.%d.%d.%d", h1, h2, h3, h4);
+    if (p1 < 0 || p1 > 255 || p2 < 0 || p2 > 255 ||
+        h1 < 0 || h1 > 255 || h2 < 0 || h2 > 255 ||
+        h3 < 0 || h3 > 255 || h4 < 0 || h4 > 255) return false;
+    // Bambu printers answer PASV with 0,0,0,0; use the control host instead.
+    if (h1 == 0) snprintf(data_ip, 20, "%s", _ip);
+    else         snprintf(data_ip, 20, "%d.%d.%d.%d", h1, h2, h3, h4);
     data_port = (uint16_t)(p1 * 256 + p2);
     return true;
 }
