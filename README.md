@@ -23,6 +23,8 @@
   <sub><b>Web UI · Overview</b> — live printer cards with progress, temperatures and status rail (demo mode).</sub>
 </p>
 
+**English** | [Deutsch](README-de.md)
+
 > [!NOTE]
 > Independent community project — not affiliated with or endorsed by Bambu Lab. Printer communication stays on your local network.
 
