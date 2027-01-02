@@ -19,8 +19,8 @@
 </p>
 
 <p align="center">
-  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-ViewBuddy web UI overview with live printer cards, progress, temperatures and status rail" width="760"></a><br>
-  <sub><b>Web UI · Overview</b> — live printer cards with progress, temperatures and status rail (demo mode).</sub>
+  <a href="docs/screenshots/mockup.png"><img src="docs/screenshots/mockup.png" alt="BambuTagger-ViewBuddy mockup: Sunton ESP32-8048S043 touch display showing the multi-printer dashboard" width="760"></a><br>
+  <sub><b>Mockup</b> — ViewBuddy on the Sunton ESP32-8048S043 with 800×480 touch display.</sub>
 </p>
 
 **English** | [Deutsch](README-de.md)
