@@ -3,7 +3,7 @@ import { ArrowRight, KeyRound, Printer, RotateCcw, Save, Server, ShieldCheck } f
 import { PageHeader, PageLoading } from '../components/PageHeader';
 import { Badge, Button, Callout, Card, Segmented, TextField } from '../components/ui';
 import { stateLabelDe, stateTone } from '../lib/format';
-import { useConsole } from '../lib/store';
+import { useViewBuddy } from '../lib/store';
 import { MAX_PRINTERS } from '../lib/types';
 
 const HOST_RE = /^[A-Za-z0-9][A-Za-z0-9.-]{0,62}$/;
@@ -37,7 +37,7 @@ function emptyForms(): PrinterForm[] {
 }
 
 export function PrinterPage() {
-  const k = useConsole();
+  const k = useViewBuddy();
   const s = k.status;
   const cfg = k.config;
 
@@ -157,7 +157,7 @@ export function PrinterPage() {
             Deine Drucker. <span className="accent">Zentral verwaltet.</span>
           </>
         }
-        lead="Die Console verbindet sich per MQTT mit deinen Bambu-Lab-Druckern und zeigt Fortschritt, Temperaturen und Vorschau in Echtzeit – auf dem Display und im Browser."
+        lead="Der ViewBuddy verbindet sich per MQTT mit deinen Bambu-Lab-Druckern und zeigt Fortschritt, Temperaturen und Vorschau in Echtzeit – auf dem Display und im Browser."
       />
 
       <Card
@@ -185,7 +185,7 @@ export function PrinterPage() {
             ))}
           </div>
         ) : (
-          <p className="card-text muted">Sobald die Console neu gestartet ist, erscheinen hier die verbundenen Drucker.</p>
+          <p className="card-text muted">Sobald der ViewBuddy neu gestartet ist, erscheinen hier die verbundenen Drucker.</p>
         )}
         {printers.length > 0 && (
           <div className="hero-actions">
@@ -200,7 +200,7 @@ export function PrinterPage() {
       <Card
         eyebrow="KONFIGURATION"
         title="Druckerdaten"
-        subtitle="Trage die LAN-Daten deiner Bambu-Lab-Drucker ein. Die Zugangscodes werden nur lokal auf der Console gespeichert und nie im Klartext an den Browser zurückgegeben."
+        subtitle="Trage die LAN-Daten deiner Bambu-Lab-Drucker ein. Die Zugangscodes werden nur lokal auf dem ViewBuddy gespeichert und nie im Klartext an den Browser zurückgegeben."
       >
         <div className="console-count-row">
           <div>
@@ -280,11 +280,11 @@ export function PrinterPage() {
           <Button variant="ghost" icon={<RotateCcw size={15} />} onClick={resetForm} disabled={saving}>
             Zurücksetzen
           </Button>
-          <span className="muted small">Änderungen werden nach einem Neustart der Console aktiv.</span>
+          <span className="muted small">Änderungen werden nach einem Neustart des ViewBuddy aktiv.</span>
         </div>
 
         <Callout tone="info" title="Nach dem Speichern">
-          Die Console startet neu und verbindet sich mit allen aktiven Druckern. Bis die erste Statusmeldung eintrifft, kann es einige Sekunden dauern.
+          Der ViewBuddy startet neu und verbindet sich mit allen aktiven Druckern. Bis die erste Statusmeldung eintrifft, kann es einige Sekunden dauern.
         </Callout>
 
         <div className="help-grid">
@@ -299,7 +299,7 @@ export function PrinterPage() {
             <span className="help-icon"><ShieldCheck size={16} /></span>
             <div>
               <strong>Bleibt alles im LAN?</strong>
-              <span className="muted small">Ja. Die Console spricht ausschließlich mit deinen Druckern im lokalen Netzwerk – keine Cloud-Anmeldung nötig.</span>
+              <span className="muted small">Ja. Der ViewBuddy spricht ausschließlich mit deinen Druckern im lokalen Netzwerk – keine Cloud-Anmeldung nötig.</span>
             </div>
           </div>
           <div className="help-item">

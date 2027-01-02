@@ -2,7 +2,7 @@
   <img src="Logo/klein.png" alt="BambuTagger" width="220">
 </p>
 
-<h1 align="center">BambuTagger-Console</h1>
+<h1 align="center">BambuTagger-ViewBuddy</h1>
 
 <p align="center">
   <strong>Multi-Drucker-Touchscreen-Dashboard für Bambu Lab Drucker</strong><br>
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-Console Web-UI-Übersicht mit Live-Druckerkarten, Fortschritt, Temperaturen und Statusleiste" width="760"></a><br>
+  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-ViewBuddy Web-UI-Übersicht mit Live-Druckerkarten, Fortschritt, Temperaturen und Statusleiste" width="760"></a><br>
   <sub><b>Weboberfläche · Übersicht</b> — Live-Druckerkarten mit Fortschritt, Temperaturen und Statusleiste (Demo-Modus).</sub>
 </p>
 
@@ -76,8 +76,8 @@ Die Screenshots stammen aus dem integrierten Demo-Modus (`?demo=1`) der eingebet
 ## Hardware
 
 <p align="center">
-  <img src="Pics/main.jpg" alt="BambuTagger-Console 800x480 Display-UI mit dem Status-Bildschirm für einen laufenden Druck" width="420"><br>
-  <sub>BambuTagger-Console Display-UI auf dem Sunton ESP32-8048S043 (800×480 Touchdisplay) — Status-Bildschirm</sub>
+  <img src="Pics/main.jpg" alt="BambuTagger-ViewBuddy 800x480 Display-UI mit dem Status-Bildschirm für einen laufenden Druck" width="420"><br>
+  <sub>BambuTagger-ViewBuddy Display-UI auf dem Sunton ESP32-8048S043 (800×480 Touchdisplay) — Status-Bildschirm</sub>
 </p>
 
 ### Stückliste
@@ -153,14 +153,14 @@ python scripts/embed_web.py
 
 ## Weboberfläche
 
-Öffnen Sie einen Browser unter `http://bambutagger-console.local` (mDNS) oder der Geräte-IP, die in der Seitenleiste / im seriellen Log angezeigt wird. Im Einrichtungsmodus ohne gespeicherte WLAN-Zugangsdaten öffnet die Console den WPA2-Hotspot **BambuTagger-Console** (Passwort `987654321`) und stellt dieselbe Weboberfläche unter `http://192.168.4.1` bereit.
+Öffnen Sie einen Browser unter `http://bambutagger-viewbuddy.local` (mDNS) oder der Geräte-IP, die in der Seitenleiste / im seriellen Log angezeigt wird. Im Einrichtungsmodus ohne gespeicherte WLAN-Zugangsdaten öffnet der ViewBuddy den WPA2-Hotspot **BambuTagger-ViewBuddy** (Passwort `987654321`) und stellt dieselbe Weboberfläche unter `http://192.168.4.1` bereit.
 
 Die Oberfläche ist auf Deutsch und passt sich an Desktop und Mobilgeräte an:
 
 | Seite | Beschreibung |
 |------|-------------|
-| **Übersicht** | Live-Dashboard mit Console-Status, WLAN, Statistiken und einer Druckerkarte pro konfiguriertem Drucker (Fortschritt, Restzeit, Temperaturen, Schicht, Geschwindigkeit, Vorschaufenster, das alle 5 s zwischen Vorschaubild und Kamera-Standbild wechselt) |
-| **Drucker** | Konfiguration von 1–4 Druckern: IP/Hostname, Seriennummer, Zugangscode und eine optionale **Vorschau-/Kamera-IP** (direkte Druckeradresse für FTPS-Vorschaubild + Kameraport 6000, wenn die Console MQTT über einen Proxy/Gateway erreicht). Die Codes werden nur auf dem Gerät gespeichert und nie im Klartext zurückgegeben |
+| **Übersicht** | Live-Dashboard mit ViewBuddy-Status, WLAN, Statistiken und einer Druckerkarte pro konfiguriertem Drucker (Fortschritt, Restzeit, Temperaturen, Schicht, Geschwindigkeit, Vorschaufenster, das alle 5 s zwischen Vorschaubild und Kamera-Standbild wechselt) |
+| **Drucker** | Konfiguration von 1–4 Druckern: IP/Hostname, Seriennummer, Zugangscode und eine optionale **Vorschau-/Kamera-IP** (direkte Druckeradresse für FTPS-Vorschaubild + Kameraport 6000, wenn der ViewBuddy MQTT über einen Proxy/Gateway erreicht). Die Codes werden nur auf dem Gerät gespeichert und nie im Klartext zurückgegeben |
 | **Netzwerk** | Aktueller WLAN-/Hotspot-Status und Ändern der 2,4-GHz-WLAN-Zugangsdaten (Speichern & Neustart) |
 | **Anleitung** | Schritt-für-Schritt-Einrichtung, Verbindungsdaten und Fehlerbehebung |
 | **Firmware** | Systeminformationen, Speichernutzung, GitHub-Release-Prüfung, Ein-Klick-OTA-Update, Neustart und Werksreset |
@@ -168,8 +168,8 @@ Die Oberfläche ist auf Deutsch und passt sich an Desktop und Mobilgeräte an:
 ### Demo-Modus & Remote-Verbindung
 
 - Öffnen Sie `http://<device>/…?demo=1` (oder öffnen Sie die gebaute `index.html` ohne Gerät), um die Oberfläche mit simulierten Druckern und Einstellungen zu betreiben.
-- Im Demo-Modus verbindet **Mit Gerät verbinden** den Browser mit einer echten Console im selben Netzwerk (die Firmware aktiviert CORS für `/api/*`, inklusive `OPTIONS`-Preflight).
-- Die angeheftete **Console-Status**-Leiste zeigt Verbindungspfad, WLAN/Hotspot, konfigurierte Drucker, Zustand pro Drucker, Adresse, Hostname, Firmware und Laufzeit.
+- Im Demo-Modus verbindet **Mit Gerät verbinden** den Browser mit einer echten ViewBuddy im selben Netzwerk (die Firmware aktiviert CORS für `/api/*`, inklusive `OPTIONS`-Preflight).
+- Die angeheftete **ViewBuddy-Status**-Leiste zeigt Verbindungspfad, WLAN/Hotspot, konfigurierte Drucker, Zustand pro Drucker, Adresse, Hostname, Firmware und Laufzeit.
 
 ### HTTP-API
 
@@ -185,10 +185,10 @@ Die Oberfläche ist auf Deutsch und passt sich an Desktop und Mobilgeräte an:
 | `GET` | `/api/release` | Neuestes GitHub-Release prüfen (`{"tag":"v…","update":true|false}`) |
 | `POST` | `/api/update/github` | Neuestes GitHub-Release herunterladen und flashen, danach Neustart |
 | `POST` | `/api/update/upload` | Lokaler Firmware-Upload (Multipart-Feld `firmware`), schreibt in die freie OTA-Partition mit Bildschirm-Fortschritt, danach Neustart |
-| `POST` | `/api/system/reboot` | Console neu starten |
+| `POST` | `/api/system/reboot` | ViewBuddy neu starten |
 | `POST` | `/api/system/reset` | Werksreset (`{"confirm":"RESET"}`): löscht NVS, startet im Hotspot-Modus |
 
-Alle JSON-API-Antworten enthalten `Cache-Control: no-store` und CORS-Header. Statische Assets sind eingebettete gzip-Dateien, die mit `Content-Encoding: gzip` ausgeliefert werden; die Index-Seite wird mit `Cache-Control: no-cache` ausgeliefert. Das Speichern von WLAN-/Druckereinstellungen legt die Werte im NVS ab und startet die Console kurz nach der Antwort automatisch neu, damit der Browser zuerst die Bestätigung anzeigen kann. Die Firmware verwendet `bambutagger-console` als Hostname.
+Alle JSON-API-Antworten enthalten `Cache-Control: no-store` und CORS-Header. Statische Assets sind eingebettete gzip-Dateien, die mit `Content-Encoding: gzip` ausgeliefert werden; die Index-Seite wird mit `Cache-Control: no-cache` ausgeliefert. Das Speichern von WLAN-/Druckereinstellungen legt die Werte im NVS ab und startet der ViewBuddy kurz nach der Antwort automatisch neu, damit der Browser zuerst die Bestätigung anzeigen kann. Die Firmware verwendet `bambutagger-viewbuddy` als Hostname.
 
 Alt-Pfade (`/config/wifi`, `/config/printers`, `/update`, `/save`) leiten auf die passende Hash-Route um (`/#/network`, `/#/printer`, `/#/firmware`). Unbekannte Pfade im Captive-Hotspot leiten auf `http://192.168.4.1/` um.
 
@@ -201,21 +201,21 @@ Der 800×480-Touchscreen verwendet dasselbe dunkle Layout im SpoolBuddy-Stil wie
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="docs/images/display/status.png"><img src="docs/images/display/status.png" alt="Console-Display Status-Bildschirm für einen laufenden Druck mit Fortschrittsbalken, Temperaturen, Schichten, Restzeit, Auftrag, Vorschaukarte und Pause/Stop-Steuerung" width="380"></a><br>
+      <a href="docs/images/display/status.png"><img src="docs/images/display/status.png" alt="ViewBuddy-Display Status-Bildschirm für einen laufenden Druck mit Fortschrittsbalken, Temperaturen, Schichten, Restzeit, Auftrag, Vorschaukarte und Pause/Stop-Steuerung" width="380"></a><br>
       <sub><b>Status</b> — Einzel-Drucker-Detail mit Fortschritt, Temperaturen, Schichten, Auftrag, Vorschaukarte und Pause/Stop-Steuerung</sub>
     </td>
     <td align="center" width="50%">
-      <a href="docs/images/display/overview.png"><img src="docs/images/display/overview.png" alt="Console-Display Übersichtsraster mit vier kompakten Druckerkarten mit Zustand, Auftrag, Fortschritt, Temperaturen und Restzeit" width="380"></a><br>
+      <a href="docs/images/display/overview.png"><img src="docs/images/display/overview.png" alt="ViewBuddy-Display Übersichtsraster mit vier kompakten Druckerkarten mit Zustand, Auftrag, Fortschritt, Temperaturen und Restzeit" width="380"></a><br>
       <sub><b>Übersicht</b> — Multi-Drucker-Raster mit Live-Zustand, Auftrag, Fortschritt, Temperaturen und Restzeit</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <a href="docs/images/display/printer-settings.png"><img src="docs/images/display/printer-settings.png" alt="Console-Display Drucker-Einstellungen mit Druckeranzahl sowie IP-Adresse, Seriennummer und Zugangscode pro Drucker" width="380"></a><br>
+      <a href="docs/images/display/printer-settings.png"><img src="docs/images/display/printer-settings.png" alt="ViewBuddy-Display Drucker-Einstellungen mit Druckeranzahl sowie IP-Adresse, Seriennummer und Zugangscode pro Drucker" width="380"></a><br>
       <sub><b>Drucker-Einstellungen</b> — Druckeranzahl sowie IP-Adresse, Seriennummer und Zugangscode pro Drucker</sub>
     </td>
     <td align="center" width="50%">
-      <a href="docs/images/display/wifi-settings.png"><img src="docs/images/display/wifi-settings.png" alt="Console-Display WLAN-Einstellungen mit SSID- und Passwortfeldern, Verbindungsstatus, Firmware-Upgrade-Schaltfläche sowie Kalibrieren-/Speichern-Schaltflächen" width="380"></a><br>
+      <a href="docs/images/display/wifi-settings.png"><img src="docs/images/display/wifi-settings.png" alt="ViewBuddy-Display WLAN-Einstellungen mit SSID- und Passwortfeldern, Verbindungsstatus, Firmware-Upgrade-Schaltfläche sowie Kalibrieren-/Speichern-Schaltflächen" width="380"></a><br>
       <sub><b>WLAN-Einstellungen</b> — SSID/Passwort, Verbindungsstatus, Firmware-Upgrade, Kalibrierung und Speichern</sub>
     </td>
   </tr>
@@ -255,27 +255,27 @@ Die eingebettete Weboberfläche spiegelt dieselben Daten und ist unter [Weboberf
 | Drucker-Seriennummer | (leer, verwendet `DEFAULT_BAMBU_SERIAL` in config.h) |
 | Zugangscode | (leer, verwendet `DEFAULT_BAMBU_CODE` in config.h) |
 | Maximale Druckeranzahl | 4 |
-| Hostname | `bambutagger-console` (mDNS: `http://bambutagger-console.local`) |
-| Einrichtungs-Hotspot | `BambuTagger-Console` (WPA2, Passwort `987654321`, `http://192.168.4.1`) |
+| Hostname | `bambutagger-viewbuddy` (mDNS: `http://bambutagger-viewbuddy.local`) |
+| Einrichtungs-Hotspot | `BambuTagger-ViewBuddy` (WPA2, Passwort `987654321`, `http://192.168.4.1`) |
 | MQTT TLS | Ja (Port 8883, keine Zertifikatsprüfung) |
 
 ---
 
 ## OTA-Updates
 
-- **Auslöser**: Firmware-Seite in der Weboberfläche (oder Einstellungen → Firmware-Upgrade auf dem Touchscreen) prüft GitHub Releases und installiert die neueste `BambuTagger-Console.ino.bin`
+- **Auslöser**: Firmware-Seite in der Weboberfläche (oder Einstellungen → Firmware-Upgrade auf dem Touchscreen) prüft GitHub Releases und installiert die neueste `BambuTagger-ViewBuddy.ino.bin`
 - **Overlay**: Bildschirmfüllender Fortschritt mit Statustext und Fortschrittsbalken während Download/Flashen
 - **Endpunkt**: `POST /api/update/github` (Weboberfläche) oder `ota_update.cpp`-Task (Touchscreen)
-- **Artefakt**: GitHub-Release-Asset `BambuTagger-Console.ino.bin`, geschrieben in die inaktive OTA-Partition
+- **Artefakt**: GitHub-Release-Asset `BambuTagger-ViewBuddy.ino.bin`, geschrieben in die inaktive OTA-Partition
 - Das Gerät startet nach erfolgreichem Flashen automatisch neu; WLAN- und Druckereinstellungen im NVS bleiben erhalten
-- Das Speichern von WLAN-/Druckereinstellungen über `PUT /api/config/*` startet die Console ebenfalls kurz nach dem Senden der Antwort neu
+- Das Speichern von WLAN-/Druckereinstellungen über `PUT /api/config/*` startet der ViewBuddy ebenfalls kurz nach dem Senden der Antwort neu
 
 ---
 
 ## Projektstruktur
 
 ```
-BambuTagger-Console/
+BambuTagger-ViewBuddy/
 ├── platformio.ini                # Build config
 ├── include/
 │   └── lv_conf.h                 # LVGL 8.3 configuration

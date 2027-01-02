@@ -3,7 +3,7 @@ import { PageHeader, PageLoading } from '../components/PageHeader';
 import { PrinterCard } from '../components/PrinterCard';
 import { Badge, Button, Callout, Card, MetaRow } from '../components/ui';
 import { formatUptime } from '../lib/format';
-import { useConsole } from '../lib/store';
+import { useViewBuddy } from '../lib/store';
 
 function StatTile({
   label,
@@ -26,7 +26,7 @@ function StatTile({
 }
 
 export function OverviewPage() {
-  const k = useConsole();
+  const k = useViewBuddy();
   const s = k.status;
   if (!s) return <PageLoading />;
 
@@ -67,7 +67,7 @@ export function OverviewPage() {
             Deine Drucker. <span className="accent">Alle im Blick.</span>
           </>
         }
-        lead="Die BambuTagger-Console zeigt Status, Fortschritt und Vorschau deiner Bambu-Lab-Drucker – auf dem Touchdisplay und in dieser Web-Oberfläche."
+        lead="Die BambuTagger-ViewBuddy zeigt Status, Fortschritt und Vorschau deiner Bambu-Lab-Drucker – auf dem Touchdisplay und in dieser Web-Oberfläche."
       />
 
       {!n.staConnected && n.apActive && (
@@ -83,8 +83,8 @@ export function OverviewPage() {
       <Card className="hero-status">
         <div className="hero-status-top">
           <div>
-            <div className="eyebrow">CONSOLE</div>
-            <h2 className="hero-name">BambuTagger-Console</h2>
+            <div className="eyebrow">VIEWBUDDY</div>
+            <h2 className="hero-name">BambuTagger-ViewBuddy</h2>
             <div className="muted small">
               v{m.version} · {n.hostname}.local
             </div>
@@ -101,7 +101,7 @@ export function OverviewPage() {
 
         {!n.staConnected && n.apActive ? (
           <Callout tone="info" title="Ersteinrichtung über den Hotspot">
-            Öffne die Console im Browser unter <code>http://{n.apIp || '192.168.4.1'}</code> und trage auf der Netzwerk-Seite dein 2,4-GHz-WLAN ein. Danach startet die Console neu und verbindet sich mit deinem Heimnetz.
+            Öffne der ViewBuddy im Browser unter <code>http://{n.apIp || '192.168.4.1'}</code> und trage auf der Netzwerk-Seite dein 2,4-GHz-WLAN ein. Danach startet der ViewBuddy neu und verbindet sich mit deinem Heimnetz.
           </Callout>
         ) : configured === 0 ? (
           <Callout tone="info" title="Noch keine Drucker eingerichtet">
@@ -111,7 +111,7 @@ export function OverviewPage() {
             </a>
           </Callout>
         ) : (
-          <Callout tone="success" title="Console ist bereit">
+          <Callout tone="success" title="ViewBuddy ist bereit">
             {configured === 1 ? 'Dein Drucker ist' : `Deine ${configured} Drucker sind`} eingerichtet. Der Live-Status wird im Sekundentakt aktualisiert – auf dem Display und in dieser Ansicht.
           </Callout>
         )}
@@ -186,7 +186,7 @@ export function OverviewPage() {
           subtitle="Einstellungen, Netzwerk und Firmware direkt über die Weboberfläche verwalten."
         >
           <p className="card-text">
-            Die Console verbindet sich direkt mit deinen Druckern im lokalen Netzwerk – ohne Cloud-Konto. Die Touch-Oberfläche und diese Web-Ansicht nutzen dieselben Daten.
+            Der ViewBuddy verbindet sich direkt mit deinen Druckern im lokalen Netzwerk – ohne Cloud-Konto. Die Touch-Oberfläche und diese Web-Ansicht nutzen dieselben Daten.
           </p>
           <div className="hero-actions">
             <a className="btn btn-primary btn-md" href="#/printer">
@@ -215,7 +215,7 @@ export function OverviewPage() {
 
         <Card
           eyebrow="GUT ZU WISSEN"
-          title="Console & Display"
+          title="ViewBuddy & Display"
           subtitle="Die wichtigsten Details zur Einrichtung und zum Betrieb."
         >
           <div className="help-grid">

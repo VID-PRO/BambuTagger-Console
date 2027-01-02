@@ -1,9 +1,9 @@
 {
-  "name": "bambutagger-console-web",
+  "name": "bambutagger-viewbuddy-web",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Web configuration and live printer dashboard for BambuTagger-Console",
+  "description": "Web configuration and live printer dashboard for BambuTagger-ViewBuddy",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

@@ -18,8 +18,8 @@
 #ifndef APP_VERSION
 #define APP_VERSION "0.0.0-dev"
 #endif
-#define APP_NAME    "BambuTagger-Console"
-#define CONSOLE_HOSTNAME "bambutagger-console"
+#define APP_NAME    "BambuTagger-ViewBuddy"
+#define VIEWBUDDY_HOSTNAME "bambutagger-viewbuddy"
 
 // ── WiFi ──────────────────────────────────────────────────────
 #define DEFAULT_WIFI_SSID     "YourWiFiSSID"

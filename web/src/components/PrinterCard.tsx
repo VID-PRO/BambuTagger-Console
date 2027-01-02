@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 import { Printer } from 'lucide-react';
 import { formatEta, formatTemp, progressTone, stateLabelDe, stateTone } from '../lib/format';
-import { useConsole } from '../lib/store';
+import { useViewBuddy } from '../lib/store';
 import type { PrinterLive } from '../lib/types';
 import { Badge } from './ui';
 
 export function PrinterCard({ printer }: { printer: PrinterLive }) {
-  const k = useConsole();
+  const k = useViewBuddy();
   const state = (printer.state || '').toUpperCase();
   const running = state === 'RUNNING';
   const progress = Math.max(0, Math.min(100, Math.round(printer.progress || 0)));

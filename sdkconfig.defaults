@@ -1,4 +1,4 @@
-# sdkconfig.defaults — BambuTagger-Console
+# sdkconfig.defaults — BambuTagger-ViewBuddy
 #
 # Reduce mbedTLS per-session buffer sizes so two simultaneous TLS sessions
 # (FTPS control + FTPS data with PROT P) both fit in ESP32-S3 internal heap.

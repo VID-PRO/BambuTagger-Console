@@ -37,7 +37,7 @@ void UIManager::init() {
     lv_obj_set_pos(logo, 8, 8);
 
     lv_obj_t *title = lv_label_create(_header);
-    lv_label_set_text(title, "BambuTagger Console");
+    lv_label_set_text(title, "BambuTagger ViewBuddy");
     lv_obj_set_style_text_font(title, &lv_font_montserrat_16, 0);
     lv_obj_set_style_text_color(title, UI_COLOR_TEXT, 0);
     lv_obj_set_style_text_align(title, LV_TEXT_ALIGN_CENTER, 0);

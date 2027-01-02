@@ -1,5 +1,5 @@
 /**
- * camera.cpp — Bambu Lab printer chamber camera stills for BambuTagger-Console.
+ * camera.cpp — Bambu Lab printer chamber camera stills for BambuTagger-ViewBuddy.
  *
  * Protocol (TLS :6000, same as Bambu Studio "Printer Preview" / Knomi):
  *   1. login subchannel 0x01: magic 0x0101013F, payload "bblp" + padding +

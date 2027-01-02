@@ -1,6 +1,6 @@
 #pragma once
 /**
- * ui_theme.h — shared SpoolBuddy-style theme constants for the Console display
+ * ui_theme.h — shared SpoolBuddy-style theme constants for the ViewBuddy display
  *
  * Palette and layout mirror the SpoolBuddy 800x480 UI:
  *   header 40px (brand + centered title + status icons)

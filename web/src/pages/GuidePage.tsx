@@ -1,10 +1,10 @@
 import { ArrowRight, Check, CircleAlert, Copy, Monitor, Printer, Router, ShieldCheck, Wifi } from 'lucide-react';
 import { PageHeader, PageLoading } from '../components/PageHeader';
 import { Badge, Button, Callout, Card } from '../components/ui';
-import { useConsole } from '../lib/store';
+import { useViewBuddy } from '../lib/store';
 
 export function GuidePage() {
-  const k = useConsole();
+  const k = useViewBuddy();
   const s = k.status;
   if (!s) return <PageLoading />;
 
@@ -12,7 +12,7 @@ export function GuidePage() {
   const m = s.meta;
   const configured = k.config?.printerCount ?? s.printers.length;
   const addr = n.staConnected ? n.ip : n.apIp || '192.168.4.1';
-  const hostname = n.hostname || 'bambutagger-console';
+  const hostname = n.hostname || 'bambutagger-viewbuddy';
 
   const copy = async (text: string, label: string) => {
     try {
@@ -25,10 +25,10 @@ export function GuidePage() {
 
   const steps = [
     {
-      title: 'Mit der Console verbinden',
+      title: 'Mit der ViewBuddy verbinden',
       body: (
         <>
-          Verbinde deinen Computer mit dem WLAN <strong>{n.apSsid || 'BambuTagger-Console'}</strong> (Passwort <code>987654321</code>) – oder mit demselben Heimnetzwerk wie die Console. Öffne anschließend{' '}
+          Verbinde deinen Computer mit dem WLAN <strong>{n.apSsid || 'BambuTagger-ViewBuddy'}</strong> (Passwort <code>987654321</code>) – oder mit demselben Heimnetzwerk wie der ViewBuddy. Öffne anschließend{' '}
           <code>http://{hostname}.local</code> oder <code>http://{addr}</code> im Browser.
         </>
       ),
@@ -53,7 +53,7 @@ export function GuidePage() {
           <a className="inline-link" href="#/network">
             Netzwerk-Seite <ArrowRight size={13} />
           </a>{' '}
-          und trage dein 2,4-GHz-Heimnetzwerk ein. Speichere – die Console startet danach neu und verbindet sich mit dem WLAN.
+          und trage dein 2,4-GHz-Heimnetzwerk ein. Speichere – der ViewBuddy startet danach neu und verbindet sich mit dem WLAN.
         </>
       ),
     },
@@ -65,7 +65,7 @@ export function GuidePage() {
           <a className="inline-link" href="#/">
             Übersicht <ArrowRight size={13} />
           </a>{' '}
-          erscheint für jeden Drucker eine Live-Karte mit Fortschritt, Temperaturen, Schicht und Vorschau. Dieselben Daten siehst du auf dem Touchdisplay der Console.
+          erscheint für jeden Drucker eine Live-Karte mit Fortschritt, Temperaturen, Schicht und Vorschau. Dieselben Daten siehst du auf dem Touchdisplay der ViewBuddy.
         </>
       ),
     },
@@ -77,7 +77,7 @@ export function GuidePage() {
           <a className="inline-link" href="#/firmware">
             Firmware <ArrowRight size={13} />
           </a>{' '}
-          prüfst du das neueste GitHub-Release und installierst es direkt über die Weboberfläche. Die Console startet danach automatisch neu.
+          prüfst du das neueste GitHub-Release und installierst es direkt über die Weboberfläche. Der ViewBuddy startet danach automatisch neu.
         </>
       ),
     },
@@ -92,15 +92,15 @@ export function GuidePage() {
             In wenigen Schritten <span className="accent">einsatzbereit.</span>
           </>
         }
-        lead="So richtest du WLAN, Drucker und Firmware der BambuTagger-Console ein – ganz ohne Cloud-Konto oder zusätzliche Software."
+        lead="So richtest du WLAN, Drucker und Firmware der BambuTagger-ViewBuddy ein – ganz ohne Cloud-Konto oder zusätzliche Software."
       />
 
       <Card
         eyebrow="VERBINDUNGSDATEN"
-        title="Zugriff auf die Console"
+        title="Zugriff auf der ViewBuddy"
         subtitle="Diese Werte verwendest du für Browser, Hotspot und Updates."
         action={
-          <Button variant="outline" size="sm" icon={<Copy size={14} />} onClick={() => void copy(addr, 'Console-Adresse')}>
+          <Button variant="outline" size="sm" icon={<Copy size={14} />} onClick={() => void copy(addr, 'ViewBuddy-Adresse')}>
             Adresse kopieren
           </Button>
         }
@@ -133,7 +133,7 @@ export function GuidePage() {
             <div className="gw-port-copy">
               <strong>Hotspot zur Einrichtung</strong>
               <span className="muted small">WPA2-Passwort <code>987654321</code> · nur ohne WLAN-Daten</span>
-              <code className="gw-port-value">{n.apSsid || 'BambuTagger-Console'}</code>
+              <code className="gw-port-value">{n.apSsid || 'BambuTagger-ViewBuddy'}</code>
             </div>
           </div>
           <div className="gw-port-card">
@@ -141,7 +141,7 @@ export function GuidePage() {
             <div className="gw-port-copy">
               <strong>GitHub-Release</strong>
               <span className="muted small">Firmware-Updates direkt aus dem Repository</span>
-              <code className="gw-port-value">VID-PRO/BambuTagger-Console</code>
+              <code className="gw-port-value">VID-PRO/BambuTagger-ViewBuddy</code>
             </div>
           </div>
         </div>
@@ -171,20 +171,20 @@ export function GuidePage() {
         <div className="stack-col">
           <Card eyebrow="HINWEIS" title="Lokal und ohne Cloud" action={<Badge tone="accent">Nur LAN</Badge>}>
             <p className="card-text">
-              Die Console verbindet sich per MQTT direkt mit deinen Bambu-Lab-Druckern. Zugangscodes und WLAN-Daten bleiben lokal auf dem Gerät gespeichert und werden nicht an einen Cloud-Dienst übertragen.
+              Der ViewBuddy verbindet sich per MQTT direkt mit deinen Bambu-Lab-Druckern. Zugangscodes und WLAN-Daten bleiben lokal auf dem Gerät gespeichert und werden nicht an einen Cloud-Dienst übertragen.
             </p>
             <Callout tone="info" title="Touchdisplay &amp; Web">
-              Das Display der Console und diese Weboberfläche zeigen denselben Status. Die Einrichtung von WLAN, Druckern und Updates funktioniert bequem im Browser.
+              Das Display des ViewBuddy und diese Weboberfläche zeigen denselben Status. Die Einrichtung von WLAN, Druckern und Updates funktioniert bequem im Browser.
             </Callout>
           </Card>
 
           <Card eyebrow="FEHLERSUCHE" title="Verbindung klappt nicht?">
             <ul className="guide-checks">
               <li><CircleAlert size={14} /> <span><strong>LAN-Modus aktiv?</strong> Einstellungen → Netzwerk → LAN-Modus muss eingeschaltet sein.</span></li>
-              <li><CircleAlert size={14} /> <span><strong>Gleiches Netzwerk?</strong> Console und Drucker müssen im selben 2,4-GHz-WLAN sein.</span></li>
+              <li><CircleAlert size={14} /> <span><strong>Gleiches Netzwerk?</strong> ViewBuddy und Drucker müssen im selben 2,4-GHz-WLAN sein.</span></li>
               <li><CircleAlert size={14} /> <span><strong>Daten korrekt?</strong> Seriennummer und Zugangscode mit den Angaben am Drucker abgleichen.</span></li>
               <li><CircleAlert size={14} /> <span><strong>Falsche IP?</strong> Die IP-Adresse des Druckers findest du unter Einstellungen → Netzwerk.</span></li>
-              <li><Check size={14} /> <span><strong>Zugangscode:</strong> Immer den Code des Druckers verwenden; die Console speichert ihn nur lokal.</span></li>
+              <li><Check size={14} /> <span><strong>Zugangscode:</strong> Immer den Code des Druckers verwenden; der ViewBuddy speichert ihn nur lokal.</span></li>
             </ul>
           </Card>
 

@@ -6,7 +6,7 @@ release built from tag v1.3.7 reports version 1.3.7 (web UI, /api/meta and
 the GitHub OTA check) instead of a hard-coded constant.
 
 Resolution order:
-  1. environment APP_VERSION / CONSOLE_VERSION (set by the release workflow)
+  1. environment APP_VERSION / VIEWBUDDY_VERSION (set by the release workflow)
   2. tag refs in GITHUB_REF / GITHUB_REF_NAME (GitHub Actions)
   3. exact git tag on HEAD, else nearest tag + "-dev"
   4. fallback "0.0.0-dev"
@@ -56,7 +56,7 @@ def _version_or_fail(raw: str) -> str:
 
 
 def detect() -> str:
-    for name in ("APP_VERSION", "CONSOLE_VERSION", "BUILD_VERSION"):
+    for name in ("APP_VERSION", "VIEWBUDDY_VERSION", "BUILD_VERSION"):
         raw = os.environ.get(name, "").strip()
         if raw and re.match(r"^[vV]?\d", raw):
             return _version_or_fail(raw)
@@ -84,7 +84,7 @@ def main() -> None:
     )
     if not OUT.exists() or OUT.read_text(encoding="utf-8") != text:
         OUT.write_text(text, encoding="utf-8", newline="\n")
-    print(f"[version] Console firmware version: {ver}")
+    print(f"[version] ViewBuddy firmware version: {ver}")
 
 
 main()

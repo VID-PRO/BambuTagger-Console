@@ -14,9 +14,9 @@ import {
   X,
 } from 'lucide-react';
 import logoUrl from './assets/bambutagger.png';
-import { ConnectionPill, ConsoleRail } from './components/ConsoleRail';
+import { ConnectionPill, ViewBuddyRail } from './components/ViewBuddyRail';
 import { Button, Modal, TextField } from './components/ui';
-import { useConsole } from './lib/store';
+import { useViewBuddy } from './lib/store';
 import { FirmwarePage } from './pages/FirmwarePage';
 import { GuidePage } from './pages/GuidePage';
 import { NetworkPage } from './pages/NetworkPage';
@@ -57,7 +57,7 @@ function useRoute(): Route {
 }
 
 function Sidebar({ route, onConnect }: { route: Route; onConnect: () => void }) {
-  const k = useConsole();
+  const k = useViewBuddy();
   const s = k.status;
   const addr = s ? (s.network.staConnected ? s.network.ip : s.network.apIp || '—') : '—';
   return (
@@ -66,7 +66,7 @@ function Sidebar({ route, onConnect }: { route: Route; onConnect: () => void }) 
         <img src={logoUrl} className="brand-logo" alt="BambuTagger Logo" />
         <span className="brand-copy">
           <span className="brand-name">BambuTagger</span>
-          <span className="brand-sub">CONSOLE</span>
+          <span className="brand-sub">VIEWBUDDY</span>
         </span>
       </a>
 
@@ -84,7 +84,7 @@ function Sidebar({ route, onConnect }: { route: Route; onConnect: () => void }) 
           <div className="device-card-top">
             <span className={`conn-dot ${k.mode === 'demo' ? 'is-demo' : k.connected ? 'is-on' : 'is-off'}`} />
             <span className="device-card-title">
-              {k.mode === 'demo' ? 'Browser-Demo' : k.connected ? 'Console online' : 'Console getrennt'}
+              {k.mode === 'demo' ? 'Browser-Demo' : k.connected ? 'ViewBuddy online' : 'ViewBuddy getrennt'}
             </span>
           </div>
           {k.mode === 'demo' ? (
@@ -119,13 +119,13 @@ function Sidebar({ route, onConnect }: { route: Route; onConnect: () => void }) 
 }
 
 function ConnectModal({ open, onClose }: { open: boolean; onClose: () => void }) {
-  const k = useConsole();
+  const k = useViewBuddy();
   const [url, setUrl] = useState('');
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     if (open) {
-      setUrl(k.mode === 'remote' && k.backend ? k.backend.baseUrl : 'http://bambutagger-console.local');
+      setUrl(k.mode === 'remote' && k.backend ? k.backend.baseUrl : 'http://bambutagger-viewbuddy.local');
     }
   }, [open, k.mode, k.backend]);
 
@@ -142,7 +142,7 @@ function ConnectModal({ open, onClose }: { open: boolean; onClose: () => void })
   return (
     <Modal
       open={open}
-      title="Mit einer Console verbinden"
+      title="Mit einem ViewBuddy verbinden"
       onClose={onClose}
       footer={
         <>
@@ -162,17 +162,17 @@ function ConnectModal({ open, onClose }: { open: boolean; onClose: () => void })
       }
     >
       <p className="card-text">
-        Öffne die Web-Oberfläche normalerweise direkt von der Console (<code>http://bambutagger-console.local</code> oder die IP-Adresse). Diese Demo-Oberfläche kann sich aber auch aus dem Browser mit einem Gerät im selben Netzwerk verbinden.
+        Öffne die Web-Oberfläche normalerweise direkt von der ViewBuddy (<code>http://bambutagger-viewbuddy.local</code> oder die IP-Adresse). Diese Demo-Oberfläche kann sich aber auch aus dem Browser mit einem Gerät im selben Netzwerk verbinden.
       </p>
       <TextField
-        label="Adresse der Console"
+        label="Adresse des ViewBuddy"
         placeholder="http://192.168.1.92"
         value={url}
         onChange={(e) => setUrl(e.target.value)}
         onKeyDown={(e) => {
           if (e.key === 'Enter') void connect();
         }}
-        hint="Die Console muss im selben Netzwerk erreichbar sein und die Web-API (CORS) freigeben – ist bei dieser Firmware der Fall."
+        hint="Der ViewBuddy muss im selben Netzwerk erreichbar sein und die Web-API (CORS) freigeben – ist bei dieser Firmware der Fall."
         autoComplete="off"
         spellCheck={false}
       />
@@ -181,7 +181,7 @@ function ConnectModal({ open, onClose }: { open: boolean; onClose: () => void })
 }
 
 function ToastHost() {
-  const k = useConsole();
+  const k = useViewBuddy();
   return (
     <div className="toast-host" aria-live="polite">
       {k.toasts.map((t) => (
@@ -200,7 +200,7 @@ function ToastHost() {
 }
 
 export default function App() {
-  const k = useConsole();
+  const k = useViewBuddy();
   const route = useRoute();
   const [connectOpen, setConnectOpen] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -218,8 +218,8 @@ export default function App() {
     return (
       <div className="splash">
         <img src={logoUrl} className="splash-logo" alt="BambuTagger Logo" />
-        <div className="splash-title">BambuTagger <span>CONSOLE</span></div>
-        <div className="splash-sub">Verbinde mit deiner Console …</div>
+        <div className="splash-title">BambuTagger <span>VIEWBUDDY</span></div>
+        <div className="splash-sub">Verbinde mit deinem ViewBuddy …</div>
         <div className="splash-bar"><i /></div>
       </div>
     );
@@ -264,7 +264,7 @@ export default function App() {
             <img src={logoUrl} className="brand-logo" alt="BambuTagger Logo" />
             <span className="brand-copy">
               <span className="brand-name">BambuTagger</span>
-              <span className="brand-sub">CONSOLE</span>
+              <span className="brand-sub">VIEWBUDDY</span>
             </span>
           </a>
           <ConnectionPill />
@@ -294,7 +294,7 @@ export default function App() {
           <div className="demo-banner is-offline">
             <span className="demo-banner-dot" />
             <span className="demo-banner-text">
-              <strong>Verbindung unterbrochen:</strong> {k.lastError || 'Die Console antwortet nicht.'} Die Seite verbindet sich automatisch wieder.
+              <strong>Verbindung unterbrochen:</strong> {k.lastError || 'Der ViewBuddy antwortet nicht.'} Die Seite verbindet sich automatisch wieder.
             </span>
           </div>
         )}
@@ -305,13 +305,13 @@ export default function App() {
           </main>
           <div className="preview-col">
             <div className="preview-sticky">
-              <ConsoleRail />
+              <ViewBuddyRail />
             </div>
           </div>
         </div>
 
         <footer className="site-footer">
-          <span>© 2026 BambuTagger · BambuTagger-Console v{k.status.meta.version}</span>
+          <span>© 2026 BambuTagger · BambuTagger-ViewBuddy v{k.status.meta.version}</span>
           <span className="footer-sep">·</span>
           <a href="https://www.bambutagger.de" target="_blank" rel="noreferrer">bambutagger.de</a>
           <span className="footer-sep">·</span>
@@ -330,7 +330,7 @@ export default function App() {
             <button type="button" className="icon-btn preview-drawer-close" onClick={() => setDrawerOpen(false)} aria-label="Status schließen">
               <X size={18} />
             </button>
-            <ConsoleRail compact />
+            <ViewBuddyRail compact />
           </div>
         </div>
       )}

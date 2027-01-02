@@ -18,7 +18,7 @@ export interface ToastItem {
   text: string;
 }
 
-interface ConsoleContextValue {
+interface ViewBuddyContextValue {
   ready: boolean;
   backend: Backend | null;
   mode: 'live' | 'remote' | 'demo';
@@ -43,13 +43,13 @@ interface ConsoleContextValue {
   cameraUrl(idx: number, gen: number): string;
 }
 
-const ConsoleContext = createContext<ConsoleContextValue | null>(null);
+const ViewBuddyContext = createContext<ViewBuddyContextValue | null>(null);
 
 function errText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-export function ConsoleProvider({ children }: { children: React.ReactNode }) {
+export function ViewBuddyProvider({ children }: { children: React.ReactNode }) {
   const [backend, setBackend] = useState<Backend | null>(null);
   const [status, setStatus] = useState<StatusResponse | null>(null);
   const [config, setConfig] = useState<ConfigResponse | null>(null);
@@ -214,7 +214,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       const r = await withToast(() => b.updateWifi(update), 'WLAN-Einstellungen gespeichert');
       setConfig(r.config);
       if (r.rebootRequired) {
-        toast('Console startet neu, um die Netzwerkeinstellungen zu übernehmen …', 'info');
+        toast('ViewBuddy startet neu, um die Netzwerkeinstellungen zu übernehmen …', 'info');
         window.setTimeout(() => void refresh(), 3500);
       } else {
         await refresh();
@@ -230,7 +230,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       const r = await withToast(() => b.updatePrinters(update), 'Druckerdaten gespeichert');
       setConfig(r.config);
       if (r.rebootRequired) {
-        toast('Console startet neu, um die Druckerdaten zu übernehmen …', 'info');
+        toast('ViewBuddy startet neu, um die Druckerdaten zu übernehmen …', 'info');
         window.setTimeout(() => void refresh(), 3500);
       } else {
         await refresh();
@@ -263,7 +263,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     const b = requireBackend();
     try {
       await b.factoryReset();
-      toast('Werkseinstellungen wiederhergestellt – Console startet neu', 'ok');
+      toast('Werkseinstellungen wiederhergestellt – ViewBuddy startet neu', 'ok');
       window.setTimeout(async () => {
         try {
           setConfig(await b.getConfig());
@@ -286,7 +286,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
       }
       const meta = await probeDevice(cleaned, 2500);
       if (!meta) {
-        toast(`Keine Console unter ${cleaned} erreichbar.`, 'error');
+        toast(`Keine ViewBuddy unter ${cleaned} erreichbar.`, 'error');
         return false;
       }
       try {
@@ -330,7 +330,7 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     return `${b.baseUrl}/api/camera?idx=${idx}&t=${gen}`;
   }, []);
 
-  const value: ConsoleContextValue = useMemo(
+  const value: ViewBuddyContextValue = useMemo(
     () => ({
       ready,
       backend,
@@ -380,11 +380,11 @@ export function ConsoleProvider({ children }: { children: React.ReactNode }) {
     ],
   );
 
-  return <ConsoleContext.Provider value={value}>{children}</ConsoleContext.Provider>;
+  return <ViewBuddyContext.Provider value={value}>{children}</ViewBuddyContext.Provider>;
 }
 
-export function useConsole(): ConsoleContextValue {
-  const ctx = useContext(ConsoleContext);
-  if (!ctx) throw new Error('useConsole must be used inside ConsoleProvider');
+export function useViewBuddy(): ViewBuddyContextValue {
+  const ctx = useContext(ViewBuddyContext);
+  if (!ctx) throw new Error('useViewBuddy must be used inside ViewBuddyProvider');
   return ctx;
 }

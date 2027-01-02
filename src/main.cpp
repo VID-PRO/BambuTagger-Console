@@ -1,5 +1,5 @@
 /**
- * main.cpp — BambuTagger-Console for ESP32-8048S043
+ * main.cpp — BambuTagger-ViewBuddy for ESP32-8048S043
  *
  * Architecture:
  *   Core 0 (FreeRTOS task): WiFi, MQTT, FTP thumbnail fetch, sysman
@@ -159,7 +159,7 @@ static void loadCredentials() {
 static void connectWifi() {
     log_i("Connecting to WiFi: %s", g_wifi_ssid);
     LV_LOCK(); g_ui.setConnecting(true); LV_UNLOCK();  // orange = connecting
-    WiFi.setHostname(CONSOLE_HOSTNAME);
+    WiFi.setHostname(VIEWBUDDY_HOSTNAME);
     WiFi.mode(WIFI_STA);
 
     // Pause LVGL rendering during WiFi.begin() to prevent PSRAM bus
@@ -558,7 +558,7 @@ static void _show_portal_screen() {
 
     struct Step { const char *icon; const char *text; };
     const Step steps[3] = {
-        { LV_SYMBOL_WIFI, "WiFi: BambuTagger-Console  PW: 987654321" },
+        { LV_SYMBOL_WIFI, "WiFi: BambuTagger-ViewBuddy  PW: 987654321" },
         { LV_SYMBOL_DIRECTORY, "Open browser:  http://192.168.4.1" },
         { LV_SYMBOL_SAVE, "Enter WiFi + printer details and tap Save." },
     };
@@ -649,7 +649,7 @@ static void boost_rgb_dma_priority() {
 
 void setup() {
     Serial.begin(115200);
-    log_i("BambuTagger-Console booting…");
+    log_i("BambuTagger-ViewBuddy booting…");
 
     // Initialise display + LVGL
     display_init();
@@ -988,7 +988,7 @@ void ota_display_begin() {
         lv_obj_set_pos(logo, 8, 8);
 
         lv_obj_t *hdr_title = lv_label_create(hdr);
-        lv_label_set_text(hdr_title, "BambuTagger Console");
+        lv_label_set_text(hdr_title, "BambuTagger ViewBuddy");
         lv_obj_set_style_text_font(hdr_title, &lv_font_montserrat_16, 0);
         lv_obj_set_style_text_color(hdr_title, UI_COLOR_TEXT, 0);
         lv_obj_set_style_text_align(hdr_title, LV_TEXT_ALIGN_CENTER, 0);

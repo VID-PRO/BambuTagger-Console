@@ -1,23 +1,23 @@
 import { ArrowLeftRight, Monitor, Printer, Radio, Wifi, WifiOff } from 'lucide-react';
 import { formatUptime, stateLabelDe, stateTone } from '../lib/format';
-import { useConsole } from '../lib/store';
+import { useViewBuddy } from '../lib/store';
 import { Badge, Spinner } from './ui';
 import { SignalBars } from './SignalBars';
 
 export function ConnectionPill() {
-  const k = useConsole();
+  const k = useViewBuddy();
   if (k.mode === 'demo') return <Badge tone="warning" dot>DEMO-MODUS</Badge>;
   if (!k.connected) return <Badge tone="danger" dot>GETRENNT</Badge>;
-  return <Badge tone="accent" dot>{k.mode === 'remote' ? 'REMOTE ONLINE' : 'CONSOLE ONLINE'}</Badge>;
+  return <Badge tone="accent" dot>{k.mode === 'remote' ? 'REMOTE ONLINE' : 'VIEWBUDDY ONLINE'}</Badge>;
 }
 
 /** Sticky right-hand live status rail (also used in the mobile drawer). */
-export function ConsoleRail({ compact = false }: { compact?: boolean }) {
-  const k = useConsole();
+export function ViewBuddyRail({ compact = false }: { compact?: boolean }) {
+  const k = useViewBuddy();
   const s = k.status;
   if (!s) {
     return (
-      <aside className={`preview-card card ${compact ? 'is-compact' : ''}`} aria-label="Console-Status">
+      <aside className={`preview-card card ${compact ? 'is-compact' : ''}`} aria-label="ViewBuddy-Status">
         <div className="preview-placeholder">
           <Spinner size={26} />
         </div>
@@ -34,11 +34,11 @@ export function ConsoleRail({ compact = false }: { compact?: boolean }) {
   const connectedToPrinter = configured > 0;
 
   return (
-    <aside className={`preview-card card ${compact ? 'is-compact' : ''}`} aria-label="Console-Status">
+    <aside className={`preview-card card ${compact ? 'is-compact' : ''}`} aria-label="ViewBuddy-Status">
       <header className="preview-head">
         <div>
           <div className="preview-kicker">LIVE-STATUS</div>
-          <div className="preview-title">{compact ? 'Status' : 'Console-Status'}</div>
+          <div className="preview-title">{compact ? 'Status' : 'ViewBuddy-Status'}</div>
         </div>
         <ConnectionPill />
       </header>
@@ -59,7 +59,7 @@ export function ConsoleRail({ compact = false }: { compact?: boolean }) {
         <div className="gw-node is-on">
           <span className="gw-node-icon"><Monitor size={18} /></span>
           <span className="gw-node-copy">
-            <strong>Console</strong>
+            <strong>ViewBuddy</strong>
             <span>{addr}</span>
           </span>
         </div>
@@ -140,8 +140,8 @@ export function ConsoleRail({ compact = false }: { compact?: boolean }) {
 
       <p className="preview-note">
         {k.mode === 'demo'
-          ? 'Live-Simulation im Browser. Über „Gerät verbinden“ spiegelst du eine echte Console.'
-          : 'Spiegelt den Zustand deiner BambuTagger-Console in Echtzeit.'}
+          ? 'Live-Simulation im Browser. Über „Gerät verbinden“ spiegelst du eine echte ViewBuddy.'
+          : 'Spiegelt den Zustand deiner BambuTagger-ViewBuddy in Echtzeit.'}
       </p>
     </aside>
   );

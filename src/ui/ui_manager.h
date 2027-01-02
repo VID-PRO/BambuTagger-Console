@@ -1,6 +1,6 @@
 #pragma once
 /**
- * ui_manager.h — SpoolBuddy-style shell for the Console display (800 x 480)
+ * ui_manager.h — SpoolBuddy-style shell for the ViewBuddy display (800 x 480)
  *
  * Layout (mirrors BambuTagger-SpoolBuddy):
  *   Header   40px  (#2D2D2D) wordmark | centered title | WiFi + printer icons

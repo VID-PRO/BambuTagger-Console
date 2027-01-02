@@ -26,7 +26,7 @@ function cloneConfig(cfg: ConfigResponse): ConfigResponse {
 }
 
 const DEFAULT_CONFIG: ConfigResponse = {
-  wifi: { ssid: 'Demo-WLAN', passSet: true, hostname: 'bambutagger-console' },
+  wifi: { ssid: 'Demo-WLAN', passSet: true, hostname: 'bambutagger-viewbuddy' },
   printerCount: 2,
   printers: [
     { ip: '192.168.1.50', serial: '01P00A123456789', accessCodeSet: true, previewIp: '' },
@@ -128,7 +128,7 @@ export class MockBackend implements Backend {
     const heapFree = Math.max(92000, 168320 - ((uptimeSec % 60) * 180));
     return {
       meta: {
-        name: 'BambuTagger-Console',
+        name: 'BambuTagger-ViewBuddy',
         version: this.version,
         build: 'Demo-Simulation',
         chip: 'ESP32-S3 rev 0 (Demo)',
@@ -150,7 +150,7 @@ export class MockBackend implements Backend {
         rssi: staUp ? -56 : 0,
         hostname: this.config.wifi.hostname,
         apActive,
-        apSsid: 'BambuTagger-Console',
+        apSsid: 'BambuTagger-ViewBuddy',
         apIp: apActive ? '192.168.4.1' : '',
         stationConfigured: this.config.wifi.ssid.length > 0,
       },
@@ -219,7 +219,7 @@ export class MockBackend implements Backend {
   async factoryReset(): Promise<void> {
     await sleep(250);
     this.config = {
-      wifi: { ssid: '', passSet: false, hostname: 'bambutagger-console' },
+      wifi: { ssid: '', passSet: false, hostname: 'bambutagger-viewbuddy' },
       printerCount: 1,
       printers: [emptyPrinter(), emptyPrinter(), emptyPrinter(), emptyPrinter()],
     };

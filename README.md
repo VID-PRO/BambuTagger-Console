@@ -2,7 +2,7 @@
   <img src="Logo/klein.png" alt="BambuTagger" width="220">
 </p>
 
-<h1 align="center">BambuTagger-Console</h1>
+<h1 align="center">BambuTagger-ViewBuddy</h1>
 
 <p align="center">
   <strong>Multi-printer touchscreen dashboard for Bambu Lab printers</strong><br>
@@ -19,7 +19,7 @@
 </p>
 
 <p align="center">
-  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-Console web UI overview with live printer cards, progress, temperatures and status rail" width="760"></a><br>
+  <a href="docs/screenshots/overview.png"><img src="docs/screenshots/overview.png" alt="BambuTagger-ViewBuddy web UI overview with live printer cards, progress, temperatures and status rail" width="760"></a><br>
   <sub><b>Web UI · Overview</b> — live printer cards with progress, temperatures and status rail (demo mode).</sub>
 </p>
 
@@ -76,8 +76,8 @@ Screenshots are taken from the built-in demo mode (`?demo=1`) of the embedded we
 ## Hardware
 
 <p align="center">
-  <img src="Pics/main.jpg" alt="BambuTagger-Console 800x480 display UI showing the Status screen for an active print" width="420"><br>
-  <sub>BambuTagger-Console display UI on the Sunton ESP32-8048S043 (800×480 touch display) — Status screen</sub>
+  <img src="Pics/main.jpg" alt="BambuTagger-ViewBuddy 800x480 display UI showing the Status screen for an active print" width="420"><br>
+  <sub>BambuTagger-ViewBuddy display UI on the Sunton ESP32-8048S043 (800×480 touch display) — Status screen</sub>
 </p>
 
 ### Bill of Materials
@@ -153,14 +153,14 @@ python scripts/embed_web.py
 
 ## Web Interface
 
-Open a browser at `http://bambutagger-console.local` (mDNS) or the device IP shown in the sidebar / serial log. In setup mode without saved WiFi credentials the Console opens the WPA2 hotspot **BambuTagger-Console** (password `987654321`) and serves the same web UI at `http://192.168.4.1`.
+Open a browser at `http://bambutagger-viewbuddy.local` (mDNS) or the device IP shown in the sidebar / serial log. In setup mode without saved WiFi credentials the ViewBuddy opens the WPA2 hotspot **BambuTagger-ViewBuddy** (password `987654321`) and serves the same web UI at `http://192.168.4.1`.
 
 The UI is in German and adapts to desktop and mobile:
 
 | Page | Description |
 |------|-------------|
-| **Übersicht** | Live dashboard with console status, WLAN, stats and one printer card per configured printer (progress, remaining time, temperatures, layer, speed, preview box alternating every 5 s between thumbnail and camera still) |
-| **Drucker** | Configure 1–4 printers: IP/hostname, serial number, access code and an optional **preview/camera IP** (direct printer address for FTPS thumbnail + camera port 6000 when the Console reaches MQTT through a proxy/gateway). Codes are stored on the device only and never returned in plain text |
+| **Übersicht** | Live dashboard with ViewBuddy status, WLAN, stats and one printer card per configured printer (progress, remaining time, temperatures, layer, speed, preview box alternating every 5 s between thumbnail and camera still) |
+| **Drucker** | Configure 1–4 printers: IP/hostname, serial number, access code and an optional **preview/camera IP** (direct printer address for FTPS thumbnail + camera port 6000 when the ViewBuddy reaches MQTT through a proxy/gateway). Codes are stored on the device only and never returned in plain text |
 | **Netzwerk** | Current WLAN/hotspot status and changing the 2.4 GHz WiFi credentials (save & reboot) |
 | **Anleitung** | Step-by-step setup, connection data and troubleshooting |
 | **Firmware** | System info, memory usage, GitHub release check, one-click OTA update, reboot and factory reset |
@@ -168,8 +168,8 @@ The UI is in German and adapts to desktop and mobile:
 ### Demo mode & remote connection
 
 - Open `http://<device>/…?demo=1` (or open the built `index.html` without a device) to run the UI with simulated printers and settings.
-- In demo mode, **Mit Gerät verbinden** connects the browser to a real Console in the same network (the firmware enables CORS on `/api/*`, including `OPTIONS` preflight).
-- The sticky **Console-Status** rail shows connection path, WLAN/hotspot, configured printers, per-printer state, address, hostname, firmware and uptime.
+- In demo mode, **Mit Gerät verbinden** connects the browser to a real ViewBuddy in the same network (the firmware enables CORS on `/api/*`, including `OPTIONS` preflight).
+- The sticky **ViewBuddy-Status** rail shows connection path, WLAN/hotspot, configured printers, per-printer state, address, hostname, firmware and uptime.
 
 ### HTTP API
 
@@ -185,10 +185,10 @@ The UI is in German and adapts to desktop and mobile:
 | `GET` | `/api/release` | Check latest GitHub release (`{"tag":"v…","update":true|false}`) |
 | `POST` | `/api/update/github` | Download and flash latest GitHub release, then reboot |
 | `POST` | `/api/update/upload` | Local firmware upload (multipart field `firmware`), writes to the free OTA partition with on-screen progress, then reboots |
-| `POST` | `/api/system/reboot` | Reboot the Console |
+| `POST` | `/api/system/reboot` | Reboot the ViewBuddy |
 | `POST` | `/api/system/reset` | Factory reset (`{"confirm":"RESET"}`): clears NVS, boots into hotspot mode |
 
-All JSON API responses include `Cache-Control: no-store` and CORS headers. Static assets are embedded gzip files served with `Content-Encoding: gzip`; the index is served with `Cache-Control: no-cache`. Saving WiFi/printer settings stores values in NVS and reboots automatically shortly after the response, so the browser can show the confirmation first. The firmware reads from `bambutagger-console` as hostname.
+All JSON API responses include `Cache-Control: no-store` and CORS headers. Static assets are embedded gzip files served with `Content-Encoding: gzip`; the index is served with `Cache-Control: no-cache`. Saving WiFi/printer settings stores values in NVS and reboots automatically shortly after the response, so the browser can show the confirmation first. The firmware reads from `bambutagger-viewbuddy` as hostname.
 
 Legacy paths (`/config/wifi`, `/config/printers`, `/update`, `/save`) redirect to the matching hash route (`/#/network`, `/#/printer`, `/#/firmware`). Unknown paths on the captive hotspot redirect to `http://192.168.4.1/`.
 
@@ -201,21 +201,21 @@ The 800×480 touchscreen uses the same dark SpoolBuddy-style layout as BambuTagg
 <table>
   <tr>
     <td align="center" width="50%">
-      <a href="docs/images/display/status.png"><img src="docs/images/display/status.png" alt="Console display Status screen for an active print with progress bar, temperatures, layers, remaining time, job, preview card and Pause/Stop controls" width="380"></a><br>
+      <a href="docs/images/display/status.png"><img src="docs/images/display/status.png" alt="ViewBuddy display Status screen for an active print with progress bar, temperatures, layers, remaining time, job, preview card and Pause/Stop controls" width="380"></a><br>
       <sub><b>Status</b> — single-printer detail with progress, temperatures, layers, job, preview card and Pause/Stop controls</sub>
     </td>
     <td align="center" width="50%">
-      <a href="docs/images/display/overview.png"><img src="docs/images/display/overview.png" alt="Console display overview grid with four compact printer cards showing state, job, progress, temperatures and remaining time" width="380"></a><br>
+      <a href="docs/images/display/overview.png"><img src="docs/images/display/overview.png" alt="ViewBuddy display overview grid with four compact printer cards showing state, job, progress, temperatures and remaining time" width="380"></a><br>
       <sub><b>Overview</b> — multi-printer grid with live state, job, progress, temperatures and remaining time</sub>
     </td>
   </tr>
   <tr>
     <td align="center" width="50%">
-      <a href="docs/images/display/printer-settings.png"><img src="docs/images/display/printer-settings.png" alt="Console display Printer Settings with printer count and per-printer IP address, serial number and access code fields" width="380"></a><br>
+      <a href="docs/images/display/printer-settings.png"><img src="docs/images/display/printer-settings.png" alt="ViewBuddy display Printer Settings with printer count and per-printer IP address, serial number and access code fields" width="380"></a><br>
       <sub><b>Printer Settings</b> — printer count and per-printer IP address, serial number and access code</sub>
     </td>
     <td align="center" width="50%">
-      <a href="docs/images/display/wifi-settings.png"><img src="docs/images/display/wifi-settings.png" alt="Console display WiFi Settings with SSID and password fields, connection status, Firmware Upgrade button and Calibrate/Save buttons" width="380"></a><br>
+      <a href="docs/images/display/wifi-settings.png"><img src="docs/images/display/wifi-settings.png" alt="ViewBuddy display WiFi Settings with SSID and password fields, connection status, Firmware Upgrade button and Calibrate/Save buttons" width="380"></a><br>
       <sub><b>WiFi Settings</b> — SSID/password, connection status, firmware upgrade, calibration and save</sub>
     </td>
   </tr>
@@ -255,27 +255,27 @@ The embedded web UI mirrors the same data and is described under [Web Interface]
 | Printer Serial | (empty, uses `DEFAULT_BAMBU_SERIAL` in config.h) |
 | Access Code | (empty, uses `DEFAULT_BAMBU_CODE` in config.h) |
 | Max Printers | 4 |
-| Hostname | `bambutagger-console` (mDNS: `http://bambutagger-console.local`) |
-| Setup Hotspot | `BambuTagger-Console` (WPA2, password `987654321`, `http://192.168.4.1`) |
+| Hostname | `bambutagger-viewbuddy` (mDNS: `http://bambutagger-viewbuddy.local`) |
+| Setup Hotspot | `BambuTagger-ViewBuddy` (WPA2, password `987654321`, `http://192.168.4.1`) |
 | MQTT TLS | Yes (port 8883, no cert verify) |
 
 ---
 
 ## OTA Updates
 
-- **Trigger**: Firmware page in the web UI (or Einstellungen → Firmware-Upgrade on the touchscreen) checks GitHub Releases and installs the latest `BambuTagger-Console.ino.bin`
+- **Trigger**: Firmware page in the web UI (or Einstellungen → Firmware-Upgrade on the touchscreen) checks GitHub Releases and installs the latest `BambuTagger-ViewBuddy.ino.bin`
 - **Overlay**: Full-screen progress with status text and progress bar during download/flash
 - **Endpoint**: `POST /api/update/github` (web UI) or `ota_update.cpp` task (touchscreen)
-- **Artifact**: GitHub release asset `BambuTagger-Console.ino.bin` written to the inactive OTA partition
+- **Artifact**: GitHub release asset `BambuTagger-ViewBuddy.ino.bin` written to the inactive OTA partition
 - Device auto-reboots after successful flash; WiFi and printer settings in NVS remain intact
-- Saving WiFi/printer settings via `PUT /api/config/*` also reboots the Console shortly after the response is sent
+- Saving WiFi/printer settings via `PUT /api/config/*` also reboots the ViewBuddy shortly after the response is sent
 
 ---
 
 ## Project Structure
 
 ```
-BambuTagger-Console/
+BambuTagger-ViewBuddy/
 ├── platformio.ini                # Build config
 ├── include/
 │   └── lv_conf.h                 # LVGL 8.3 configuration

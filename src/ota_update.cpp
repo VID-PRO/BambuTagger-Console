@@ -71,12 +71,12 @@ void ota_task(void *param) {
         http.setTimeout(10000);
         http.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
 
-        if (!http.begin(client, "https://api.github.com/repos/VID-PRO/BambuTagger-Console/releases/latest")) {
+        if (!http.begin(client, "https://api.github.com/repos/VID-PRO/BambuTagger-ViewBuddy/releases/latest")) {
             _set_status(screen, "HTTP begin failed", 0xE74C3C);
             OTA_EXIT();
             return;
         }
-        http.addHeader("User-Agent", "BambuTagger-Console");
+        http.addHeader("User-Agent", "BambuTagger-ViewBuddy");
         http.addHeader("Accept", "application/vnd.github+json");
 
         int code = http.GET();
@@ -119,11 +119,11 @@ void ota_task(void *param) {
             return;
         }
 
-        // ── 3. Find BambuTagger-Console.ino.bin asset ─────────
+        // ── 3. Find BambuTagger-ViewBuddy.ino.bin asset ─────────
         JsonArray assets = doc["assets"].as<JsonArray>();
         for (JsonObject asset : assets) {
             const char *name = asset["name"].as<const char *>();
-            if (name && strcmp(name, "BambuTagger-Console.ino.bin") == 0) {
+            if (name && strcmp(name, "BambuTagger-ViewBuddy.ino.bin") == 0) {
                 downloadUrl = asset["browser_download_url"].as<String>();
                 break;
             }
@@ -150,7 +150,7 @@ void ota_task(void *param) {
             OTA_EXIT();
             return;
         }
-        http2.addHeader("User-Agent", "BambuTagger-Console");
+        http2.addHeader("User-Agent", "BambuTagger-ViewBuddy");
 
         int code = http2.GET();
         if (code != 200) {

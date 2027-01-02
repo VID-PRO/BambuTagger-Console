@@ -1,13 +1,13 @@
 #pragma once
 /**
- * wifi_portal.h — Setup hotspot + embedded web UI for BambuTagger-Console
+ * wifi_portal.h — Setup hotspot + embedded web UI for BambuTagger-ViewBuddy
  *
  * The whole web interface (React/Vite build) is embedded as gzip-compressed
  * assets from ui/web_assets.h. The same SPA is served in AP setup mode and in
  * normal STA mode; it talks to the JSON API below.
  *
  * AP mode  (no credentials in NVS):
- *   Starts soft-AP "BambuTagger-Console" → open http://192.168.4.1
+ *   Starts soft-AP "BambuTagger-ViewBuddy" → open http://192.168.4.1
  * STA mode (after credentials saved):
  *   Starts the web UI on port 80 at the device's WiFi IP.
  */
@@ -36,7 +36,7 @@ void ota_display_begin();
 void ota_display_progress(int percent, const char *msg);
 void ota_display_end();
 
-#define PORTAL_AP_SSID  "BambuTagger-Console"
+#define PORTAL_AP_SSID  "BambuTagger-ViewBuddy"
 #define PORTAL_AP_PASS  "987654321"
 #define PORTAL_AP_IP    "192.168.4.1"
 
@@ -64,7 +64,7 @@ inline bool wifi_portal_has_credentials() {
 
 static String _portal_hostname() {
     const char *h = WiFi.getHostname();
-    return (h && h[0]) ? String(h) : String(CONSOLE_HOSTNAME);
+    return (h && h[0]) ? String(h) : String(VIEWBUDDY_HOSTNAME);
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -455,10 +455,10 @@ static bool _portal_get_latest_release(String &downloadUrl, String &tag) {
     HTTPClient apiHttp;
     apiHttp.setTimeout(10000);
     apiHttp.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
-    if (!apiHttp.begin(apiClient, "https://api.github.com/repos/VID-PRO/BambuTagger-Console/releases/latest")) {
+    if (!apiHttp.begin(apiClient, "https://api.github.com/repos/VID-PRO/BambuTagger-ViewBuddy/releases/latest")) {
         return false;
     }
-    apiHttp.addHeader("User-Agent", "BambuTagger-Console");
+    apiHttp.addHeader("User-Agent", "BambuTagger-ViewBuddy");
     apiHttp.addHeader("Accept", "application/vnd.github+json");
     int code = apiHttp.GET();
     if (code != 200) {
@@ -478,14 +478,14 @@ static bool _portal_get_latest_release(String &downloadUrl, String &tag) {
     JsonArray assets = doc["assets"].as<JsonArray>();
     for (JsonObject asset : assets) {
         const char *name = asset["name"].as<const char *>();
-        if (name && strcmp(name, "BambuTagger-Console.ino.bin") == 0) {
+        if (name && strcmp(name, "BambuTagger-ViewBuddy.ino.bin") == 0) {
             downloadUrl = asset["browser_download_url"].as<String>();
             break;
         }
     }
     if (downloadUrl.length() == 0) {
-        downloadUrl = "https://github.com/VID-PRO/BambuTagger-Console/releases/download/"
-                    + tag + "/BambuTagger-Console.ino.bin";
+        downloadUrl = "https://github.com/VID-PRO/BambuTagger-ViewBuddy/releases/download/"
+                    + tag + "/BambuTagger-ViewBuddy.ino.bin";
     }
     return downloadUrl.length() > 0;
 }
@@ -533,7 +533,7 @@ static void _handle_update_github() {
         _portal_send_error(502, "Download-Verbindung fehlgeschlagen.");
         return;
     }
-    http.addHeader("User-Agent", "BambuTagger-Console");
+    http.addHeader("User-Agent", "BambuTagger-ViewBuddy");
 
     int code = http.GET();
     if (code != 200) {
@@ -832,12 +832,12 @@ static void _portal_register_routes() {
 // Public API
 // ─────────────────────────────────────────────────────────────
 
-// mDNS responder so http://bambutagger-console.local/ resolves in STA and AP mode
+// mDNS responder so http://bambutagger-viewbuddy.local/ resolves in STA and AP mode
 inline void wifi_start_mdns() {
     MDNS.end();
-    if (MDNS.begin(CONSOLE_HOSTNAME)) {
+    if (MDNS.begin(VIEWBUDDY_HOSTNAME)) {
         MDNS.addService("http", "tcp", 80);
-        log_i("mDNS: http://%s.local/", CONSOLE_HOSTNAME);
+        log_i("mDNS: http://%s.local/", VIEWBUDDY_HOSTNAME);
     } else {
         log_w("mDNS start failed");
     }
@@ -846,7 +846,7 @@ inline void wifi_start_mdns() {
 // AP mode: start soft-AP + captive portal web server
 inline void wifi_portal_start() {
     WiFi.mode(WIFI_AP);
-    WiFi.softAPsetHostname(CONSOLE_HOSTNAME);
+    WiFi.softAPsetHostname(VIEWBUDDY_HOSTNAME);
     WiFi.softAP(PORTAL_AP_SSID, PORTAL_AP_PASS);
     log_i("Portal AP: SSID=%s  IP=%s (WPA2, Passwort %s)", PORTAL_AP_SSID,
           WiFi.softAPIP().toString().c_str(), PORTAL_AP_PASS);

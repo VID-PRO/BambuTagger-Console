@@ -3,10 +3,10 @@ import { ExternalLink, Globe, Router, Save, Wifi, WifiOff } from 'lucide-react';
 import { PageHeader, PageLoading } from '../components/PageHeader';
 import { SignalBars } from '../components/SignalBars';
 import { Badge, Button, Callout, Card, MetaRow, TextField } from '../components/ui';
-import { useConsole } from '../lib/store';
+import { useViewBuddy } from '../lib/store';
 
 export function NetworkPage() {
-  const k = useConsole();
+  const k = useViewBuddy();
   const s = k.status;
   const w = k.config?.wifi;
 
@@ -23,7 +23,7 @@ export function NetworkPage() {
 
   if (!s || !w) return <PageLoading />;
   const n = s.network;
-  const hostname = n.hostname || w.hostname || 'bambutagger-console';
+  const hostname = n.hostname || w.hostname || 'bambutagger-viewbuddy';
   const ssidError = touched && !ssid.trim() ? 'Bitte einen WLAN-Namen (SSID) angeben.' : undefined;
   const canSave = Boolean(ssid.trim() && !saving);
 
@@ -52,7 +52,7 @@ export function NetworkPage() {
             Verbunden. <span className="accent">Und immer erreichbar.</span>
           </>
         }
-        lead="Die Console arbeitet im 2,4-GHz-WLAN deines Heimnetzes. Ohne gespeicherte WLAN-Daten startet sie als eigener Hotspot für die Ersteinrichtung."
+        lead="Der ViewBuddy arbeitet im 2,4-GHz-WLAN deines Heimnetzes. Ohne gespeicherte WLAN-Daten startet sie als eigener Hotspot für die Ersteinrichtung."
       />
 
       <Card
@@ -104,7 +104,7 @@ export function NetworkPage() {
           <MetaRow label="WLAN gespeichert" value={n.stationConfigured ? 'Ja' : 'Nein'} />
         </div>
         {!n.staConnected && n.apActive && (
-          <Callout tone="info" title="So erreichst du die Console im Hotspot-Modus">
+          <Callout tone="info" title="So erreichst du den ViewBuddy im Hotspot-Modus">
             Verbinde dein Gerät mit dem WLAN <strong>{n.apSsid}</strong> (Passwort <code>987654321</code>) und öffne{' '}
             <code>http://{n.apIp || '192.168.4.1'}</code> im Browser.
           </Callout>
@@ -115,7 +115,7 @@ export function NetworkPage() {
         <Card
           eyebrow="WLAN WECHSELN"
           title="Heimnetzwerk"
-          subtitle="Trage das 2,4-GHz-Netzwerk ein, in dem auch deine Drucker hängen. Nach dem Speichern startet die Console neu."
+          subtitle="Trage das 2,4-GHz-Netzwerk ein, in dem auch deine Drucker hängen. Nach dem Speichern startet der ViewBuddy neu."
         >
           <div className="form-grid">
             <TextField
@@ -141,7 +141,7 @@ export function NetworkPage() {
             <Button icon={<Wifi size={16} />} onClick={() => void saveWifi()} loading={saving} disabled={!canSave}>
               Speichern &amp; neu starten
             </Button>
-            <span className="muted small">Die Änderung wird nach einem Neustart der Console aktiv.</span>
+            <span className="muted small">Die Änderung wird nach einem Neustart des ViewBuddy aktiv.</span>
           </div>
           {!n.staConnected && n.apActive && (
             <Callout tone="info" title="Tipp im Hotspot-Modus">
@@ -149,11 +149,11 @@ export function NetworkPage() {
               <a className="inline-link" href="#/printer">
                 Drucker-Seite <ExternalLink size={12} />
               </a>{' '}
-              deine Drucker ein. Nach dem Speichern des WLANs startet die Console neu und wechselt ins Heimnetz.
+              deine Drucker ein. Nach dem Speichern des WLANs startet der ViewBuddy neu und wechselt ins Heimnetz.
             </Callout>
           )}
           <Callout tone="info" title="Neue Adresse nach dem Neustart">
-            Wenn sich die Console mit einem anderen WLAN verbindet, kann sich ihre IP-Adresse ändern. Danach erreichst du sie unter{' '}
+            Wenn sich der ViewBuddy mit einem anderen WLAN verbindet, kann sich ihre IP-Adresse ändern. Danach erreichst du sie unter{' '}
             <code>http://{hostname}.local</code> oder der im Router angezeigten IP-Adresse.
           </Callout>
         </Card>
@@ -161,11 +161,11 @@ export function NetworkPage() {
         <Card
           eyebrow="HOTSPOT"
           title="Einrichtung ohne WLAN"
-          subtitle="Beim ersten Start ohne gespeicherte WLAN-Daten öffnet die Console einen eigenen Access Point."
+          subtitle="Beim ersten Start ohne gespeicherte WLAN-Daten öffnet der ViewBuddy einen eigenen Access Point."
           action={<Badge tone={n.apActive ? 'accent' : 'neutral'} dot>{n.apActive ? 'Aktiv' : 'Inaktiv'}</Badge>}
         >
           <div className="meta-grid">
-            <MetaRow label="Hotspot-Name (SSID)" value={n.apSsid || 'BambuTagger-Console'} mono />
+            <MetaRow label="Hotspot-Name (SSID)" value={n.apSsid || 'BambuTagger-ViewBuddy'} mono />
             <MetaRow label="Verschlüsselung" value="Offen (kein Passwort)" />
             <MetaRow label="Adresse" value="http://192.168.4.1" mono />
             <MetaRow label="Verhalten" value="Nur aktiv, wenn keine WLAN-Daten gespeichert sind" />
@@ -175,19 +175,19 @@ export function NetworkPage() {
           <div className="ap-preview">
             <Router size={16} />
             <span>
-              Hotspot: <strong>{n.apSsid || 'BambuTagger-Console'}</strong> · ohne Passwort · IP <code>192.168.4.1</code> ·{' '}
+              Hotspot: <strong>{n.apSsid || 'BambuTagger-ViewBuddy'}</strong> · ohne Passwort · IP <code>192.168.4.1</code> ·{' '}
               {n.apActive ? 'aktuell aktiv' : 'wird bei der Ersteinrichtung automatisch aktiviert'}
             </span>
           </div>
           <Callout tone="info" title="Hotspot wieder erreichen">
-            Falls die gespeicherten WLAN-Daten nicht mehr passen, setze die Console auf der{' '}
+            Falls die gespeicherten WLAN-Daten nicht mehr passen, setze den ViewBuddy auf der{' '}
             <a className="inline-link" href="#/firmware">
               Firmware-Seite <ExternalLink size={12} />
             </a>{' '}
             zurück. Danach startet sie wieder im Hotspot-Modus mit der Adresse <code>192.168.4.1</code>.
           </Callout>
           <div className="inline-flex gap-sm muted small">
-            <WifiOff size={14} /> Tipp: Bei Gastnetzwerken muss die Geräte-Kommunikation erlaubt sein, damit die Console deine Drucker erreicht.
+            <WifiOff size={14} /> Tipp: Bei Gastnetzwerken muss die Geräte-Kommunikation erlaubt sein, damit der ViewBuddy deine Drucker erreicht.
           </div>
         </Card>
       </div>
@@ -198,7 +198,7 @@ export function NetworkPage() {
             <span className="help-icon"><Globe size={16} /></span>
             <div>
               <strong>mDNS &amp; Hostname</strong>
-              <span className="muted small">Im Heimnetz erreichst du die Console unter <code>http://{hostname}.local</code>. Die IP-Adresse wird per DHCP vergeben.</span>
+              <span className="muted small">Im Heimnetz erreichst du den ViewBuddy unter <code>http://{hostname}.local</code>. Die IP-Adresse wird per DHCP vergeben.</span>
             </div>
           </div>
           <div className="help-item">
@@ -212,7 +212,7 @@ export function NetworkPage() {
             <span className="help-icon"><Router size={16} /></span>
             <div>
               <strong>Feste Adresse empfohlen</strong>
-              <span className="muted small">Für den dauerhaften Zugriff kannst du im Router eine feste IP für die Console reservieren.</span>
+              <span className="muted small">Für den dauerhaften Zugriff kannst du im Router eine feste IP für den ViewBuddy reservieren.</span>
             </div>
           </div>
         </div>

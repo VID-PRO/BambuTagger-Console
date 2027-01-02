@@ -13,7 +13,7 @@ import {
 import { PageHeader, PageLoading } from '../components/PageHeader';
 import { Badge, Button, Callout, Card, MetaRow, Modal, ProgressBar, TextField } from '../components/ui';
 import { formatBytes, formatUptime } from '../lib/format';
-import { useConsole } from '../lib/store';
+import { useViewBuddy } from '../lib/store';
 import type { ReleaseInfo } from '../lib/types';
 
 const sleep = (ms: number) => new Promise<void>((r) => window.setTimeout(r, ms));
@@ -22,7 +22,7 @@ type GhPhase = 'idle' | 'checking' | 'starting' | 'installing' | 'done' | 'error
 type UpPhase = 'idle' | 'uploading' | 'installing' | 'done' | 'error';
 
 export function FirmwarePage() {
-  const k = useConsole();
+  const k = useViewBuddy();
   const s = k.status;
 
   const [release, setRelease] = useState<ReleaseInfo | null>(null);
@@ -87,7 +87,7 @@ export function FirmwarePage() {
       await sleep(800);
     }
     if (Date.now() - t0 >= 120000) {
-      throw new Error('Die Console hat sich nach dem Update nicht wieder gemeldet. Bitte Strom prüfen und die Seite neu laden.');
+      throw new Error('Der ViewBuddy hat sich nach dem Update nicht wieder gemeldet. Bitte Strom prüfen und die Seite neu laden.');
     }
     await k.refresh();
   };
@@ -151,7 +151,7 @@ export function FirmwarePage() {
     ghPhase === 'starting'
       ? 'Verbindung zu GitHub wird aufgebaut …'
       : ghPhase === 'installing'
-        ? 'Update wird geladen und geschrieben, Console startet neu …'
+        ? 'Update wird geladen und geschrieben, ViewBuddy startet neu …'
         : '';
 
   return (
@@ -163,13 +163,13 @@ export function FirmwarePage() {
             Aktuell bleiben. <span className="accent">Ohne USB-Kabel.</span>
           </>
         }
-        lead="Aktualisiere die Firmware direkt aus GitHub, prüfe Speicher und Laufzeit oder starte die Console neu. Deine Einstellungen bleiben dabei erhalten."
+        lead="Aktualisiere die Firmware direkt aus GitHub, prüfe Speicher und Laufzeit oder starte den ViewBuddy neu. Deine Einstellungen bleiben dabei erhalten."
       />
 
       <div className="two-col">
         <Card eyebrow="SYSTEM" title="Gerät & Version" action={<Badge tone="accent">v{m.version}</Badge>}>
           <div className="meta-grid">
-            <MetaRow label="Firmware" value={`BambuTagger-Console ${m.version}`} />
+            <MetaRow label="Firmware" value={`BambuTagger-ViewBuddy ${m.version}`} />
             <MetaRow label="Build" value={m.build} mono />
             <MetaRow label="Prozessor" value={m.chip} />
             <MetaRow label="MAC-Adresse" value={m.mac} mono />
@@ -209,7 +209,7 @@ export function FirmwarePage() {
       <Card
         eyebrow="GITHUB-RELEASE"
         title="Ein-Klick-Update"
-        subtitle="Prüft das neueste Release auf GitHub und installiert die Firmware direkt auf der Console."
+        subtitle="Prüft das neueste Release auf GitHub und installiert die Firmware direkt auf dem ViewBuddy."
         action={
           <Button
             variant="outline"
@@ -260,12 +260,12 @@ export function FirmwarePage() {
           )}
           {ghError && ghPhase === 'error' && !release && (
             <Callout tone="warning" title="Kein GitHub-Zugriff">
-              Prüfe die WLAN-Verbindung der Console und versuche es erneut. Die Firmware-Prüfung benötigt eine Internetverbindung.
+              Prüfe die WLAN-Verbindung des ViewBuddy und versuche es erneut. Die Firmware-Prüfung benötigt eine Internetverbindung.
             </Callout>
           )}
           {ghPhase === 'done' && (
             <Callout tone="success" title="Update abgeschlossen">
-              Die Console läuft mit der neuen Firmware. Deine Einstellungen bleiben erhalten.
+              Der ViewBuddy läuft mit der neuen Firmware. Deine Einstellungen bleiben erhalten.
             </Callout>
           )}
         </div>
@@ -288,7 +288,7 @@ export function FirmwarePage() {
           <span className="callout-icon"><ShieldAlert size={16} /></span>
           <div className="callout-body">
             <div className="callout-text">
-              Das Update wird von GitHub (<code>VID-PRO/BambuTagger-Console</code>) geladen, geprüft und in die freie OTA-Partition geschrieben. Die Console startet danach automatisch neu.
+              Das Update wird von GitHub (<code>VID-PRO/BambuTagger-ViewBuddy</code>) geladen, geprüft und in die freie OTA-Partition geschrieben. Der ViewBuddy startet danach automatisch neu.
             </div>
           </div>
         </div>
@@ -330,7 +330,7 @@ export function FirmwarePage() {
               <span className="field-label">
                 {upPhase === 'uploading'
                   ? `Firmware wird übertragen … ${upPct}%`
-                  : 'Firmware wird geschrieben, Console startet neu …'}
+                  : 'Firmware wird geschrieben, ViewBuddy startet neu …'}
               </span>
               <span className="slider-value">{upPct}%</span>
             </div>
@@ -342,21 +342,21 @@ export function FirmwarePage() {
         )}
         {upPhase === 'done' && (
           <Callout tone="success" title="Update abgeschlossen">
-            Die Firmware{upDoneSize ? ` (${formatBytes(upDoneSize)})` : ''} wurde geschrieben und die Console ist neu gestartet. Deine Einstellungen bleiben erhalten.
+            Die Firmware{upDoneSize ? ` (${formatBytes(upDoneSize)})` : ''} wurde geschrieben und der ViewBuddy ist neu gestartet. Deine Einstellungen bleiben erhalten.
           </Callout>
         )}
         <div className="callout callout-info" style={{ marginTop: 14 }}>
           <span className="callout-icon"><ShieldCheck size={16} /></span>
           <div className="callout-body">
             <div className="callout-text">
-              Die Datei wird per <code>POST /api/update/upload</code> an die Console übertragen und in die freie OTA-Partition geschrieben. Der Fortschritt erscheint auch auf dem Touchdisplay.
+              Die Datei wird per <code>POST /api/update/upload</code> an der ViewBuddy übertragen und in die freie OTA-Partition geschrieben. Der Fortschritt erscheint auch auf dem Touchdisplay.
             </div>
           </div>
         </div>
       </Card>
 
       <div className="two-col">
-        <Card eyebrow="NEUSTART" title="Gerät neu starten" subtitle="Beendet alle Verbindungen und startet die Console neu. Einstellungen bleiben erhalten.">
+        <Card eyebrow="NEUSTART" title="Gerät neu starten" subtitle="Beendet alle Verbindungen und startet der ViewBuddy neu. Einstellungen bleiben erhalten.">
           <div className="danger-actions">
             <Button variant="outline" icon={<RotateCcw size={16} />} onClick={() => setRebootOpen(true)}>
               Neustart
@@ -366,7 +366,7 @@ export function FirmwarePage() {
             </Button>
           </div>
           <p className="field-hint">
-            Ein Werksreset löscht WLAN- und Druckerdaten. Danach startet die Console im Hotspot-Modus mit der Adresse <code>192.168.4.1</code>.
+            Ein Werksreset löscht WLAN- und Druckerdaten. Danach startet der ViewBuddy im Hotspot-Modus mit der Adresse <code>192.168.4.1</code>.
           </p>
         </Card>
 
@@ -376,7 +376,7 @@ export function FirmwarePage() {
               <span className="help-icon"><Monitor size={16} /></span>
               <div>
                 <strong>Auch am Touchdisplay</strong>
-                <span className="muted small">Auf dem Display der Console lässt sich das Firmware-Update ebenfalls über Einstellungen → Firmware-Upgrade starten.</span>
+                <span className="muted small">Auf dem Display des ViewBuddy lässt sich das Firmware-Update ebenfalls über Einstellungen → Firmware-Upgrade starten.</span>
               </div>
             </div>
             <div className="help-item">
@@ -390,7 +390,7 @@ export function FirmwarePage() {
               <span className="help-icon"><CloudDownload size={16} /></span>
               <div>
                 <strong>Neustart inklusive</strong>
-                <span className="muted small">Nach dem Schreiben startet die Console automatisch neu. Die Weboberfläche verbindet sich danach wieder selbstständig.</span>
+                <span className="muted small">Nach dem Schreiben startet der ViewBuddy automatisch neu. Die Weboberfläche verbindet sich danach wieder selbstständig.</span>
               </div>
             </div>
           </div>
@@ -399,7 +399,7 @@ export function FirmwarePage() {
 
       <Modal
         open={rebootOpen}
-        title="Console neu starten?"
+        title="ViewBuddy neu starten?"
         onClose={() => setRebootOpen(false)}
         footer={
           <>
@@ -418,7 +418,7 @@ export function FirmwarePage() {
           </>
         }
       >
-        <p>Die Console ist für einige Sekunden nicht erreichbar. Die Weboberfläche verbindet sich danach automatisch wieder.</p>
+        <p>Der ViewBuddy ist für einige Sekunden nicht erreichbar. Die Weboberfläche verbindet sich danach automatisch wieder.</p>
       </Modal>
 
       <Modal
@@ -452,7 +452,7 @@ export function FirmwarePage() {
         }
       >
         <p>
-          Dabei werden <strong>WLAN-Zugang und Druckerdaten</strong> unwiderruflich gelöscht. Die Console startet anschließend im Hotspot-Modus mit dem Hotspot <code>BambuTagger-Console</code> (Passwort <code>987654321</code>) und der Adresse <code>192.168.4.1</code>.
+          Dabei werden <strong>WLAN-Zugang und Druckerdaten</strong> unwiderruflich gelöscht. Der ViewBuddy startet anschließend im Hotspot-Modus mit dem Hotspot <code>BambuTagger-ViewBuddy</code> (Passwort <code>987654321</code>) und der Adresse <code>192.168.4.1</code>.
         </p>
         <TextField
           label="Zur Bestätigung RESET eingeben"
