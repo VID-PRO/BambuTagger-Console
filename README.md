@@ -263,10 +263,10 @@ The embedded web UI mirrors the same data and is described under [Web Interface]
 
 ## OTA Updates
 
-- **Trigger**: Firmware page in the web UI (or Einstellungen → Firmware-Upgrade on the touchscreen) checks GitHub Releases and installs the latest `BambuTagger-ViewBuddy.ino.bin`
+- **Trigger**: Firmware page in the web UI (or Einstellungen → Firmware-Upgrade on the touchscreen) checks GitHub Releases and installs the latest `firmware.bin`
 - **Overlay**: Full-screen progress with status text and progress bar during download/flash
 - **Endpoint**: `POST /api/update/github` (web UI) or `ota_update.cpp` task (touchscreen)
-- **Artifact**: GitHub release asset `BambuTagger-ViewBuddy.ino.bin` written to the inactive OTA partition
+- **Artifact**: GitHub release asset `firmware.bin` written to the inactive OTA partition (factory image: `BambuTagger-ViewBuddy.bin`)
 - Device auto-reboots after successful flash; WiFi and printer settings in NVS remain intact
 - Saving WiFi/printer settings via `PUT /api/config/*` also reboots the ViewBuddy shortly after the response is sent
 

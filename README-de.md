@@ -263,10 +263,10 @@ Die eingebettete Weboberfläche spiegelt dieselben Daten und ist unter [Weboberf
 
 ## OTA-Updates
 
-- **Auslöser**: Firmware-Seite in der Weboberfläche (oder Einstellungen → Firmware-Upgrade auf dem Touchscreen) prüft GitHub Releases und installiert die neueste `BambuTagger-ViewBuddy.ino.bin`
+- **Auslöser**: Firmware-Seite in der Weboberfläche (oder Einstellungen → Firmware-Upgrade auf dem Touchscreen) prüft GitHub Releases und installiert die neueste `firmware.bin`
 - **Overlay**: Bildschirmfüllender Fortschritt mit Statustext und Fortschrittsbalken während Download/Flashen
 - **Endpunkt**: `POST /api/update/github` (Weboberfläche) oder `ota_update.cpp`-Task (Touchscreen)
-- **Artefakt**: GitHub-Release-Asset `BambuTagger-ViewBuddy.ino.bin`, geschrieben in die inaktive OTA-Partition
+- **Artefakt**: GitHub-Release-Asset `firmware.bin`, geschrieben in die inaktive OTA-Partition (Factory-Image: `BambuTagger-ViewBuddy.bin`)
 - Das Gerät startet nach erfolgreichem Flashen automatisch neu; WLAN- und Druckereinstellungen im NVS bleiben erhalten
 - Das Speichern von WLAN-/Druckereinstellungen über `PUT /api/config/*` startet der ViewBuddy ebenfalls kurz nach dem Senden der Antwort neu
 

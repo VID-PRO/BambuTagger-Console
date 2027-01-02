@@ -478,14 +478,23 @@ static bool _portal_get_latest_release(String &downloadUrl, String &tag) {
     JsonArray assets = doc["assets"].as<JsonArray>();
     for (JsonObject asset : assets) {
         const char *name = asset["name"].as<const char *>();
-        if (name && strcmp(name, "BambuTagger-ViewBuddy.ino.bin") == 0) {
+        if (name && strcmp(name, "firmware.bin") == 0) {
             downloadUrl = asset["browser_download_url"].as<String>();
             break;
         }
     }
     if (downloadUrl.length() == 0) {
+        for (JsonObject asset : assets) {
+            const char *name = asset["name"].as<const char *>();
+            if (name && strcmp(name, "BambuTagger-ViewBuddy.ino.bin") == 0) {
+                downloadUrl = asset["browser_download_url"].as<String>();
+                break;
+            }
+        }
+    }
+    if (downloadUrl.length() == 0) {
         downloadUrl = "https://github.com/VID-PRO/BambuTagger-ViewBuddy/releases/download/"
-                    + tag + "/BambuTagger-ViewBuddy.ino.bin";
+                    + tag + "/firmware.bin";
     }
     return downloadUrl.length() > 0;
 }

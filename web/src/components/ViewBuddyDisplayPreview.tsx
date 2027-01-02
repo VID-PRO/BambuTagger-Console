@@ -300,6 +300,185 @@ function GearIcon({ cx, cy, color }: { cx: number; cy: number; color: string }) 
   );
 }
 
+function DetailRow({
+  x,
+  width,
+  centerY,
+  caption,
+  value,
+}: {
+  x: number;
+  width: number;
+  centerY: number;
+  caption: string;
+  value: string;
+}) {
+  return (
+    <>
+      <text x={x} y={centerY + 4} fill={MUTED} fontSize={12} fontFamily={FONT}>
+        {caption}
+      </text>
+      <text
+        x={x + width}
+        y={centerY + 5}
+        fill={TEXT}
+        fontSize={16}
+        fontFamily={FONT}
+        textAnchor="end"
+      >
+        {clip(value, Math.max(6, Math.floor((width - 76) / 9.5)))}
+      </text>
+    </>
+  );
+}
+
+function StatusDetailScreen({ p }: { p: PrinterLive | undefined }) {
+  const state = (p?.state || 'IDLE').toUpperCase();
+  const color = stateColor(state);
+  const progress = Math.max(0, Math.min(100, Math.round(Number(p?.progress) || 0)));
+  const job = p?.job_name || '';
+  const name = p?.name || 'Printer';
+  const nozzle =
+    (p?.temp_nozzle_t ?? 0) > 0.5
+      ? `${trimNum(p?.temp_nozzle ?? 0)}°C / ${trimNum(p?.temp_nozzle_t ?? 0)}°C`
+      : `${trimNum(p?.temp_nozzle ?? 0)}°C`;
+  const bed =
+    (p?.temp_bed_t ?? 0) > 0.5
+      ? `${trimNum(p?.temp_bed ?? 0)}°C / ${trimNum(p?.temp_bed_t ?? 0)}°C`
+      : `${trimNum(p?.temp_bed ?? 0)}°C`;
+  const chamber = `${trimNum(p?.temp_chamber ?? 0)}°C`;
+  const layers = `${p?.layer_cur ?? 0} / ${p?.layer_total ?? 0}`;
+  const remain = remainingText(p?.remaining_min ?? 0, false);
+  const speed = `${trimNum(p?.speed_pct ?? 0)}%`;
+  const plate = String(p?.plate_num || 1);
+  const active = state === 'RUNNING' || state === 'PAUSE' || state === 'PREPARE';
+  const paused = state === 'PAUSE';
+
+  // Detail rows inside the content area (display y = 46 + root offsets)
+  const rowY = [126, 174, 222, 270, 318];
+  const colW = 231;
+  const col2X = 261;
+
+  return (
+    <svg className="vb-display-svg" viewBox="0 0 800 480" role="img" aria-label="ViewBuddy Display">
+      <rect x={0} y={0} width={800} height={480} fill={BG} />
+
+      {/* Global header */}
+      <rect x={0} y={0} width={800} height={40} fill={BAR} />
+      <image href={wordmarkUrl} x={8} y={7} width={128} height={26} preserveAspectRatio="xMinYMid meet" />
+      <text x={400} y={27} fill={TEXT} fontSize={18} fontWeight={700} fontFamily={FONT} textAnchor="middle">
+        BambuTagger ViewBuddy
+      </text>
+      <WifiIcon x={720} y={6} color={ACCENT} size={28} />
+      <g>
+        <path d="M764 20c9-10 23-10 32 0-9 10-23 10-32 0z" fill="none" stroke={ACCENT} strokeWidth={2.2} strokeLinejoin="round" />
+        <circle cx={780} cy={20} r={3.6} fill={ACCENT} />
+      </g>
+
+      {/* Content root (y=46) */}
+      {/* Top bar: job name + state */}
+      <rect x={0} y={46} width={800} height={36} fill={BAR} />
+      <text
+        x={12}
+        y={46 + 25}
+        fill={job ? TEXT : MUTED}
+        fontSize={24}
+        fontFamily={FONT}
+      >
+        {clip(job || 'No active print', 40)}
+      </text>
+      <circle cx={621} cy={46 + 18} r={5} fill={color} />
+      <text
+        x={788}
+        y={46 + 22}
+        fill={color}
+        fontSize={16}
+        fontFamily={FONT}
+        textAnchor="end"
+      >
+        {stateLabel(state)}
+      </text>
+
+      {/* Progress bar */}
+      <rect x={12} y={90} width={776} height={10} rx={4} fill={BORDER} />
+      {progress > 0 ? (
+        <rect x={12} y={90} width={(776 * progress) / 100} height={10} rx={4} fill={color} />
+      ) : null}
+
+      {/* Detail rows */}
+      <DetailRow x={12} width={480} centerY={rowY[0]} caption="Printer" value={name} />
+      <DetailRow x={12} width={colW} centerY={rowY[1]} caption="Nozzle" value={nozzle} />
+      <DetailRow x={col2X} width={colW} centerY={rowY[1]} caption="Bed" value={bed} />
+      <DetailRow x={12} width={colW} centerY={rowY[2]} caption="Progress" value={`${progress}%`} />
+      <DetailRow x={col2X} width={colW} centerY={rowY[2]} caption="Remaining" value={remain} />
+      <DetailRow x={12} width={colW} centerY={rowY[3]} caption="Chamber" value={chamber} />
+      <DetailRow x={col2X} width={colW} centerY={rowY[3]} caption="Layers" value={layers} />
+      <DetailRow x={12} width={colW} centerY={rowY[4]} caption="Speed" value={speed} />
+      <DetailRow x={col2X} width={colW} centerY={rowY[4]} caption="Plate" value={plate} />
+
+      {/* Preview card */}
+      <rect x={508} y={108} width={280} height={280} rx={8} fill={BAR} stroke={BORDER} strokeWidth={1} />
+      <ThumbPlaceholder cx={648} cy={248} size={44} />
+
+      {/* Control buttons */}
+      {active ? (
+        <>
+          <rect
+            x={12}
+            y={346}
+            width={168}
+            height={40}
+            rx={6}
+            fill={paused ? ACCENT_DARK : AMBER}
+            stroke={paused ? ACCENT : AMBER}
+            strokeWidth={1}
+          />
+          {paused ? (
+            <path d="M69 358l12 8-12 8z" fill={TEXT} />
+          ) : (
+            <>
+              <rect x={63} y={359} width={4} height={14} fill={TEXT} />
+              <rect x={71} y={359} width={4} height={14} fill={TEXT} />
+            </>
+          )}
+          <text x={104} y={372} fill={TEXT} fontSize={16} fontFamily={FONT} textAnchor="middle">
+            {paused ? 'Resume' : 'Pause'}
+          </text>
+
+          <rect x={190} y={346} width={148} height={40} rx={6} fill={RED_BG} stroke={RED} strokeWidth={1} />
+          <rect x={229} y={360} width={11} height={11} fill={RED_SOFT} />
+          <text x={276} y={372} fill={RED_SOFT} fontSize={16} fontFamily={FONT} textAnchor="middle">
+            Stop Print
+          </text>
+        </>
+      ) : null}
+
+      {/* Status strip */}
+      <rect x={0} y={400} width={800} height={26} fill={BAR} stroke={BORDER} strokeWidth={1} />
+      <circle cx={14} cy={413} r={4} fill={ACCENT_DARK} />
+      <text x={400} y={418} fill={ACCENT} fontSize={12} fontFamily={FONT} textAnchor="middle">
+        System Ready
+      </text>
+
+      {/* Bottom navigation */}
+      <rect x={0} y={432} width={800} height={48} fill={BAR} />
+      <rect x={0} y={432} width={266.67} height={48} fill={BG} />
+      <path d="M133 441l11 10v11h-8v-6h-6v6h-8v-11z" fill={ACCENT} />
+      <text x={133} y={478} fill={ACCENT} fontSize={12} fontFamily={FONT} textAnchor="middle">
+        Status
+      </text>
+      <GearIcon cx={400} cy={451} color={DIM} />
+      <text x={400} y={478} fill={DIM} fontSize={12} fontFamily={FONT} textAnchor="middle">
+        Printer
+      </text>
+      <WifiIcon x={654} y={439} color={DIM} size={24} />
+      <text x={666} y={478} fill={DIM} fontSize={12} fontFamily={FONT} textAnchor="middle">
+        WiFi
+      </text>
+    </svg>
+  );
+}
+
 /** 800×480 display preview mirroring the ViewBuddy status screen. */
 export function ViewBuddyDisplayPreview({
   status,
@@ -314,6 +493,24 @@ export function ViewBuddyDisplayPreview({
   const configured = config?.printerCount ?? count;
   const wifiOk = n.staConnected;
   const mqttOk = wifiOk && configured > 0;
+
+  // The firmware opens the single-printer detail screen directly when only one
+  // printer is configured; the overview grid is used for two or more.
+  if (configured <= 1) {
+    return (
+      <>
+        <div className="vb-display-stage" aria-label="Display-Vorschau">
+          <div className="vb-display-frame">
+            <StatusDetailScreen p={printers[0]} />
+          </div>
+        </div>
+        <div className="vb-display-caption">
+          <span>Display-Vorschau</span>
+          <span>800 × 480 · Drucker</span>
+        </div>
+      </>
+    );
+  }
 
   const statusColor = !wifiOk ? AMBER : !mqttOk ? AMBER : ACCENT;
   const statusText = !wifiOk ? 'Connecting to WiFi...' : !mqttOk ? 'Waiting for printer...' : 'System Ready';

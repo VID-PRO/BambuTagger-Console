@@ -6,7 +6,7 @@
  * on the on-screen WiFi config page.
  *
  * Fetches the latest release from VID-PRO/BambuTagger-ViewBuddy,
- * downloads BambuTagger-ViewBuddy.ino.bin, and flashes it via the Update class.
+ * downloads firmware.bin, and flashes it via the Update class.
  */
 
 #include <freertos/FreeRTOS.h>

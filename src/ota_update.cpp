@@ -119,13 +119,22 @@ void ota_task(void *param) {
             return;
         }
 
-        // ── 3. Find BambuTagger-ViewBuddy.ino.bin asset ─────────
+        // ── 3. Find firmware.bin asset (legacy fallback: .ino.bin) ───────────
         JsonArray assets = doc["assets"].as<JsonArray>();
         for (JsonObject asset : assets) {
             const char *name = asset["name"].as<const char *>();
-            if (name && strcmp(name, "BambuTagger-ViewBuddy.ino.bin") == 0) {
+            if (name && strcmp(name, "firmware.bin") == 0) {
                 downloadUrl = asset["browser_download_url"].as<String>();
                 break;
+            }
+        }
+        if (downloadUrl.length() == 0) {
+            for (JsonObject asset : assets) {
+                const char *name = asset["name"].as<const char *>();
+                if (name && strcmp(name, "BambuTagger-ViewBuddy.ino.bin") == 0) {
+                    downloadUrl = asset["browser_download_url"].as<String>();
+                    break;
+                }
             }
         }
         if (downloadUrl.length() == 0) {
