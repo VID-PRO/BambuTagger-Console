@@ -3,6 +3,7 @@ import { formatUptime, stateLabelDe, stateTone } from '../lib/format';
 import { useViewBuddy } from '../lib/store';
 import { Badge, Spinner } from './ui';
 import { SignalBars } from './SignalBars';
+import { ViewBuddyDisplayPreview } from './ViewBuddyDisplayPreview';
 
 export function ConnectionPill() {
   const k = useViewBuddy();
@@ -42,6 +43,9 @@ export function ViewBuddyRail({ compact = false }: { compact?: boolean }) {
         </div>
         <ConnectionPill />
       </header>
+
+      <ViewBuddyDisplayPreview status={s} config={k.config} />
+      <div className="preview-divider" />
 
       <div className="gw-flow" aria-label="Verbindungsweg">
         <div className={`gw-node ${connectedToPrinter ? 'is-on' : 'is-off'}`}>
