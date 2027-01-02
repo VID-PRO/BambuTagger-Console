@@ -1,4 +1,6 @@
+import { useEffect, useState } from 'react';
 import wordmarkUrl from '../assets/bambutagger-klein.png';
+import { useViewBuddy } from '../lib/store';
 import type { ConfigResponse, PrinterLive, StatusResponse } from '../lib/types';
 
 const BG = '#1A1A1A';
@@ -79,6 +81,39 @@ function ThumbPlaceholder({ cx, cy, size }: { cx: number; cy: number; size: numb
   );
 }
 
+/** Mirrors the display logic: alternate job thumbnail and camera every 5 s while printing. */
+function usePrinterMedia(p: PrinterLive | undefined) {
+  const k = useViewBuddy();
+  const state = (p?.state || 'IDLE').toUpperCase();
+  const printLike = state === 'RUNNING' || state === 'PAUSE' || state === 'FINISH';
+  const hasThumb = Boolean(p?.has_thumb);
+  const hasCamera = Boolean(p?.has_camera);
+  const canAlt = printLike && hasCamera && hasThumb;
+  const [camPhase, setCamPhase] = useState(false);
+  const [imgError, setImgError] = useState(false);
+
+  useEffect(() => {
+    setCamPhase(false);
+  }, [p?.idx, p?.job_name, p?.plate_num]);
+
+  useEffect(() => {
+    setCamPhase(false);
+    if (!canAlt) return;
+    const timer = window.setInterval(() => setCamPhase((v) => !v), 5000);
+    return () => window.clearInterval(timer);
+  }, [canAlt, p?.idx]);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [p?.thumb_gen, p?.camera_gen, camPhase]);
+
+  const showCamera = printLike && hasCamera && !imgError && (camPhase || !hasThumb);
+  const thumbSrc = p && hasThumb ? k.thumbUrl(p.idx, p.thumb_gen) : '';
+  const cameraSrc = p && hasCamera ? k.cameraUrl(p.idx, p.camera_gen) : '';
+  const imgSrc = imgError ? '' : showCamera ? cameraSrc : thumbSrc;
+  return { imgSrc, onError: () => setImgError(true) };
+}
+
 function InfoRow({
   x,
   y,
@@ -133,6 +168,7 @@ function PrinterCard({
   const state = (p.state || 'IDLE').toUpperCase();
   const color = stateColor(state);
   const highlight = isHighlight(state);
+  const { imgSrc, onError } = usePrinterMedia(p);
   const name = p.name || `Printer ${p.idx + 1}`;
   const job = p.job_name || '';
   const progress = Math.max(0, Math.min(100, Math.round(Number(p.progress) || 0)));
@@ -202,8 +238,26 @@ function PrinterCard({
 
       {compact ? (
         <>
+          <defs>
+            <clipPath id={`vb-thumb-${p.idx}`}>
+              <rect x={x + 10} y={y + 46} width={64} height={64} rx={6} />
+            </clipPath>
+          </defs>
           <rect x={x + 10} y={y + 46} width={64} height={64} rx={6} fill={BG} stroke={BORDER} strokeWidth={1} />
-          <ThumbPlaceholder cx={x + 42} cy={y + 78} size={27} />
+          {imgSrc ? (
+            <image
+              href={imgSrc}
+              x={x + 10}
+              y={y + 46}
+              width={64}
+              height={64}
+              preserveAspectRatio="xMidYMid slice"
+              clipPath={`url(#vb-thumb-${p.idx})`}
+              onError={onError}
+            />
+          ) : (
+            <ThumbPlaceholder cx={x + 42} cy={y + 78} size={27} />
+          )}
           <InfoRow x={x + 82} y={y + 46} width={(w - 92 - 10) / 2} caption="Nozzle" value={nozzle} captionW={52} valueSize={14} />
           <InfoRow x={x + 82} y={y + 66} width={(w - 92 - 10) / 2} caption="Bed" value={bed} captionW={52} valueSize={14} />
           <InfoRow x={x + 82} y={y + 86} width={(w - 92 - 10) / 2} caption="Chamber" value={chamber} captionW={52} valueSize={14} />
@@ -237,8 +291,26 @@ function PrinterCard({
             const infoW = w - infoX - 12;
             return (
               <>
+                <defs>
+                  <clipPath id={`vb-thumb-${p.idx}`}>
+                    <rect x={x + 12} y={y + thumbY} width={thumbSize} height={thumbSize} rx={6} />
+                  </clipPath>
+                </defs>
                 <rect x={x + 12} y={y + thumbY} width={thumbSize} height={thumbSize} rx={6} fill={BG} stroke={BORDER} strokeWidth={1} />
-                <ThumbPlaceholder cx={x + 12 + thumbSize / 2} cy={y + thumbY + thumbSize / 2} size={44} />
+                {imgSrc ? (
+                  <image
+                    href={imgSrc}
+                    x={x + 12}
+                    y={y + thumbY}
+                    width={thumbSize}
+                    height={thumbSize}
+                    preserveAspectRatio="xMidYMid slice"
+                    clipPath={`url(#vb-thumb-${p.idx})`}
+                    onError={onError}
+                  />
+                ) : (
+                  <ThumbPlaceholder cx={x + 12 + thumbSize / 2} cy={y + thumbY + thumbSize / 2} size={44} />
+                )}
                 <InfoRow x={x + infoX} y={y + bodyTop + 2} width={infoW} caption="Nozzle" value={nozzle} captionW={62} valueSize={14} />
                 <InfoRow x={x + infoX} y={y + bodyTop + 25} width={infoW} caption="Bed" value={bed} captionW={62} valueSize={14} />
                 <InfoRow x={x + infoX} y={y + bodyTop + 48} width={infoW} caption="Chamber" value={chamber} captionW={62} valueSize={14} />
@@ -335,6 +407,7 @@ function DetailRow({
 function StatusDetailScreen({ p }: { p: PrinterLive | undefined }) {
   const state = (p?.state || 'IDLE').toUpperCase();
   const color = stateColor(state);
+  const { imgSrc, onError } = usePrinterMedia(p);
   const progress = Math.max(0, Math.min(100, Math.round(Number(p?.progress) || 0)));
   const job = p?.job_name || '';
   const name = p?.name || 'Printer';
@@ -417,8 +490,26 @@ function StatusDetailScreen({ p }: { p: PrinterLive | undefined }) {
       <DetailRow x={col2X} width={colW} centerY={rowY[4]} caption="Plate" value={plate} />
 
       {/* Preview card */}
+      <defs>
+        <clipPath id="vb-detail-preview">
+          <rect x={516} y={116} width={264} height={264} rx={6} />
+        </clipPath>
+      </defs>
       <rect x={508} y={108} width={280} height={280} rx={8} fill={BAR} stroke={BORDER} strokeWidth={1} />
-      <ThumbPlaceholder cx={648} cy={248} size={44} />
+      {imgSrc ? (
+        <image
+          href={imgSrc}
+          x={516}
+          y={116}
+          width={264}
+          height={264}
+          preserveAspectRatio="xMidYMid slice"
+          clipPath="url(#vb-detail-preview)"
+          onError={onError}
+        />
+      ) : (
+        <ThumbPlaceholder cx={648} cy={248} size={44} />
+      )}
 
       {/* Control buttons */}
       {active ? (
